@@ -1,47 +1,703 @@
-html {
-    min-height: 100%;
-    box-sizing: border-box;
-    -webkit-font-smoothing: antialiased;
-    transition: 2s opacity ease-in !important;
-    margin: 0;
-    padding: 0;
+:root {
+    color-scheme: light;
+    /* Strict 1-Bit Monochrome Ditherpunk OS Palette (Pre-Windows 3.1 / 1984-1989) */
+    --ink: #000000;
+    --paper: #ffffff;
+    --font-pixel: "Pixelify Sans", "Chicago", "Geneva", "Courier New", monospace;
+
+    /* 1-Bit Dither & Stipple Patterns (pure #000 and #fff — zero gray!) */
+    --dither-50: conic-gradient(
+        var(--ink) 90deg,
+        var(--paper) 90deg 180deg,
+        var(--ink) 180deg 270deg,
+        var(--paper) 270deg
+    );
+    --dither-shadow: conic-gradient(
+        var(--ink) 90deg,
+        transparent 90deg 180deg,
+        var(--ink) 180deg 270deg,
+        transparent 270deg
+    );
+    --dither-25: radial-gradient(var(--ink) 1px, var(--paper) 1px);
+    --pinstripes: repeating-linear-gradient(
+        to bottom,
+        var(--ink) 0 1px,
+        var(--paper) 1px 2px
+    );
 }
 
 *,
-*:before,
-*:after {
-    box-sizing: inherit;
+*::before,
+*::after {
+    box-sizing: border-box;
+    border-radius: 0;
 }
 
-#gen_body {
-    height: 100%;
-    min-height: 100%;
-    width: 100%;
-    position: relative;
+html,
+body {
     margin: 0;
     padding: 0;
-    transition: 2s opacity ease-in !important;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: hidden;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-pixel);
+    font-size: 14px;
+    line-height: 1.25;
+    -webkit-font-smoothing: none;
+    -moz-osx-font-smoothing: grayscale;
+    accent-color: var(--ink);
 }
 
-#gen_child {
-    height: 100%;
-    width: 100%;
+.px-icon {
+    display: block;
+    flex-shrink: 0;
+    image-rendering: pixelated;
+}
+
+/* ---------- Full-Bleed Smooth Canvas Stage ---------- */
+
+.stage {
+    position: fixed;
+    inset: 0;
+    inline-size: 100dvw;
+    block-size: 100dvh;
+}
+
+#canvas {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    cursor: crosshair;
+    touch-action: manipulation;
+}
+
+/* ---------- 1-Bit L-Clipped Checkerboard Drop Shadow ---------- */
+
+.toolbar::after,
+.status-toast::after,
+.zen-restore::after {
+    content: "";
     position: absolute;
-    transition: 2s opacity ease-in !important;
+    inset: 5px -5px -5px 5px;
+    pointer-events: none;
+    background-image: var(--dither-shadow);
+    background-size: 2px 2px;
+    clip-path: polygon(
+        calc(100% - 5px) 0,
+        100% 0,
+        100% 100%,
+        0 100%,
+        0 calc(100% - 5px),
+        calc(100% - 5px) calc(100% - 5px)
+    );
+}
+
+/* ---------- 1-Bit Monochrome Push Buttons ---------- */
+
+.bit-btn {
+    appearance: none;
+    position: relative;
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-pixel);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    padding: 4px 10px;
+    min-block-size: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+/* Classic 1984 1-bit video inversion on hover & press */
+@media (hover: hover) {
+    .bit-btn:not([aria-disabled="true"]):not([disabled]):hover {
+        background: var(--ink);
+        background-image: none;
+        color: var(--paper);
+    }
+}
+
+.bit-btn:not([aria-disabled="true"]):not([disabled]):active {
+    background: var(--ink);
+    background-image: none;
+    color: var(--paper);
+}
+
+/* Authentic 1984 1-bit stippled disabled state (no gray!) */
+.bit-btn[aria-disabled="true"],
+.bit-btn[disabled] {
+    cursor: not-allowed;
+    color: var(--ink);
+}
+
+.bit-btn[aria-disabled="true"]::before,
+.bit-btn[disabled]::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    pointer-events: none;
+    background-image: conic-gradient(
+        var(--paper) 90deg,
+        transparent 90deg 180deg,
+        var(--paper) 180deg 270deg,
+        transparent 270deg
+    );
+    background-size: 2px 2px;
+}
+
+/* Iconic 1984 Macintosh / HyperCard Double-Ring Default Button */
+.bit-btn-default {
+    border: 1px solid var(--ink);
+    border-radius: 5px;
+    font-weight: 700;
+    margin: 3px;
+    box-shadow:
+        0 0 0 2px var(--paper),
+        0 0 0 4px var(--ink);
+}
+
+.bit-btn-default:not([disabled]):hover {
+    background: var(--ink);
+    background-image: none;
+    color: var(--paper);
+}
+
+.bit-btn:focus-visible,
+.mac-close-box:focus-visible,
+select:focus-visible,
+input[type="range"]:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+/* ---------- Live Status Toast (1-Bit Paper Banner) ---------- */
+
+.status-toast {
+    position: fixed;
+    inset-block-start: 16px;
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    margin: 0;
+    padding: 4px 10px;
+    background: var(--paper);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    pointer-events: none;
     opacity: 0;
+    visibility: hidden;
+    z-index: 120;
+    white-space: nowrap;
 }
 
-.fade-in-anim {
-    animation: 2s fade-in both alternate infinite;
+.status-toast.is-visible {
+    opacity: 1;
+    visibility: visible;
 }
 
+/* ---------- Floating 1-Bit MacPaint / HyperCard Tool Windoid ---------- */
 
-@keyframes fade-in {
-    from {
-        transform: scale(1);
+.toolbar {
+    position: fixed;
+    inset-block-end: max(18px, env(safe-area-inset-bottom));
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    z-index: 100;
+    anchor-name: --toolbar-dock;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 5px 4px 4px;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+}
+
+.toolbar.is-hidden {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+}
+
+/* 50% 1-bit dithered checkerboard drag handle strip */
+.toolbar-grip {
+    align-self: stretch;
+    inline-size: 10px;
+    margin-inline-end: 2px;
+    border: 1px solid var(--ink);
+    background-color: var(--paper);
+    background-image: var(--dither-50);
+    background-size: 2px 2px;
+}
+
+.toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.toolbar-sep {
+    display: inline-block;
+    inline-size: 2px;
+    block-size: 24px;
+    margin-inline: 2px;
+    background-image: repeating-linear-gradient(
+        to bottom,
+        var(--ink) 0 2px,
+        var(--paper) 2px 4px
+    );
+}
+
+.icon-btn {
+    min-inline-size: 32px;
+    min-block-size: 32px;
+    padding: 4px 6px;
+}
+
+.icon-btn-labeled {
+    padding-inline: 8px 10px;
+}
+
+.btn-label {
+    line-height: 1;
+}
+
+@media (pointer: coarse) {
+    .icon-btn {
+        min-inline-size: 40px;
+        min-block-size: 40px;
+    }
+}
+
+/* Play/Pause icon state */
+#btn-play-pause .icon-play {
+    display: none;
+}
+
+#btn-play-pause[data-state="paused"] .icon-pause {
+    display: none;
+}
+
+#btn-play-pause[data-state="paused"] .icon-play {
+    display: block;
+}
+
+/* ---------- Zen Restore Button (1-Bit Minimized Desktop Icon) ---------- */
+
+.zen-restore {
+    position: fixed;
+    inset-block-end: max(16px, env(safe-area-inset-bottom));
+    inset-inline-end: max(16px, env(safe-area-inset-right));
+    z-index: 100;
+    padding: 5px 9px;
+    min-block-size: 32px;
+    border: 2px solid var(--ink);
+}
+
+.zen-restore[hidden] {
+    display: none;
+}
+
+.zen-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+/* ---------- 1984 1-Bit Monochrome Dialog Window Popover ---------- */
+
+.controls-panel {
+    margin: 0;
+    padding: 0;
+    inline-size: min(352px, calc(100dvw - 20px));
+    max-block-size: calc(100dvh - 84px);
+    overflow-y: auto;
+    background: var(--paper);
+    color: var(--ink);
+    border: 2px solid var(--ink);
+    box-shadow: 4px 4px 0 var(--ink);
+}
+
+/* Progressive enhancement: CSS Anchor Positioning centered above toolbar */
+@supports (position-area: block-start) {
+    .controls-panel {
+        position-anchor: --toolbar-dock;
+        inset: auto;
+        margin-block-end: 12px;
+        position-area: block-start center;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    }
+}
+
+@supports not (position-area: block-start) {
+    .controls-panel {
+        position: fixed;
+        inset: auto 50% calc(max(18px, env(safe-area-inset-bottom)) + 56px) auto;
+        translate: 50% 0;
+    }
+}
+
+@supports not selector(:popover-open) {
+    .controls-panel:not(.is-open) {
+        display: none;
     }
 
-    to {
-        transform: scale(2);
+    .controls-panel.is-open {
+        display: block;
+        z-index: 110;
+    }
+}
+
+/* ---------- Classic 1984 Horizontal Pinstripe Title Bar ---------- */
+
+.mac-titlebar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    block-size: 24px;
+    padding: 3px 8px;
+    border-block-end: 2px solid var(--ink);
+    background-color: var(--paper);
+    background-image: var(--pinstripes);
+    background-origin: content-box;
+    background-clip: content-box;
+}
+
+.mac-title {
+    margin: 0;
+    padding: 0 10px;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.2;
+    user-select: none;
+}
+
+/* Classic top-left 1-bit Close Box */
+.mac-close-box {
+    appearance: none;
+    position: absolute;
+    inset-inline-start: 8px;
+    inset-block-start: 50%;
+    translate: 0 -50%;
+    inline-size: 13px;
+    block-size: 13px;
+    padding: 0;
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    box-shadow: 0 0 0 2px var(--paper);
+    cursor: pointer;
+}
+
+@media (hover: hover) {
+    .mac-close-box:hover {
+        background-image: var(--dither-50);
+        background-size: 2px 2px;
+    }
+}
+
+.mac-close-box:active {
+    background: var(--ink);
+    background-image: none;
+}
+
+/* ---------- Dialog Body & 1-Bit Framed Sections ---------- */
+
+.panel-body {
+    padding: 10px 10px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    /* Subtle 1-bit dotted desktop paper margin around inner cards */
+    background-color: var(--paper);
+    background-image: var(--dither-25);
+    background-size: 4px 4px;
+}
+
+.bit-group {
+    margin: 0;
+    padding: 8px 10px 10px;
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    box-shadow: 2px 2px 0 var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.bit-group legend {
+    padding: 1px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    background: var(--ink);
+    color: var(--paper);
+}
+
+/* ---------- Form Controls (1-Bit Pop-Up Menus & Checkerboard Sliders) ---------- */
+
+.field-row {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    align-items: center;
+    gap: 8px;
+}
+
+.field-col {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.export-grid {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 8px;
+}
+
+.slider-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+select {
+    inline-size: 100%;
+    min-block-size: 26px;
+    padding: 2px 6px;
+    background-color: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--ink);
+    box-shadow: 2px 2px 0 var(--ink);
+    font-family: var(--font-pixel);
+    font-size: 13px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+/* Progressive enhancement: 1-bit Classic Mac Pop-Up Menu */
+@supports (appearance: base-select) {
+    select,
+    select::picker(select) {
+        appearance: base-select;
+    }
+
+    select {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 0 0 6px;
+    }
+
+    select::picker-icon {
+        inline-size: 20px;
+        block-size: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--paper);
+        background-image: var(--dither-25);
+        background-size: 4px 4px;
+        color: var(--ink);
+        border-inline-start: 1px solid var(--ink);
+        font-size: 10px;
+    }
+
+    select::picker(select) {
+        background: var(--paper);
+        color: var(--ink);
+        border: 1px solid var(--ink);
+        padding: 2px;
+        margin-block: 2px;
+        box-shadow: 3px 3px 0 var(--ink);
+    }
+
+    select option {
+        padding: 3px 6px;
+        color: var(--ink);
+        cursor: pointer;
+        font-family: var(--font-pixel);
+        font-size: 13px;
+    }
+
+    select option:hover,
+    select option:checked {
+        background: var(--ink);
+        color: var(--paper);
+    }
+}
+
+.slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.slider-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.bit-readout {
+    min-inline-size: 40px;
+    padding: 1px 5px;
+    text-align: right;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Authentic 1984 1-Bit 50% Checkerboard Dither Scrollbar Slider */
+input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    inline-size: 100%;
+    block-size: 18px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+    inline-size: 100%;
+    block-size: 12px;
+    border: 1px solid var(--ink);
+    background-color: var(--paper);
+    background-image: var(--dither-50);
+    background-size: 2px 2px;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    inline-size: 14px;
+    block-size: 16px;
+    margin-block-start: -3px;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+    background: var(--ink);
+}
+
+input[type="range"]::-moz-range-track {
+    inline-size: 100%;
+    block-size: 12px;
+    border: 1px solid var(--ink);
+    background-color: var(--paper);
+    background-image: var(--dither-50);
+    background-size: 2px 2px;
+}
+
+input[type="range"]::-moz-range-thumb {
+    inline-size: 14px;
+    block-size: 16px;
+    border-radius: 0;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+}
+
+input[type="range"]:active::-moz-range-thumb {
+    background: var(--ink);
+}
+
+/* ---------- Export Buttons ---------- */
+
+.export-actions {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 8px;
+    margin-block-start: 4px;
+}
+
+/* ---------- 1-Bit Footer Status Strip ---------- */
+
+.mac-statusbar {
+    display: flex;
+    border-block-start: 2px solid var(--ink);
+    background: var(--paper);
+    font-size: 11px;
+    color: var(--ink);
+}
+
+.status-cell {
+    padding: 3px 8px;
+    white-space: nowrap;
+}
+
+.status-cell + .status-cell {
+    border-inline-start: 1px solid var(--ink);
+}
+
+.status-keys {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---------- Mobile & Forced Colors ---------- */
+
+@media (max-width: 480px) {
+    .btn-label {
+        display: none;
+    }
+
+    .icon-btn-labeled {
+        padding-inline: 6px;
+    }
+
+    .status-keys {
+        display: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .toolbar,
+    .controls-panel,
+    .status-toast,
+    .zen-restore,
+    .bit-btn,
+    .mac-close-box,
+    .bit-group {
+        border: 1px solid CanvasText;
+        background: Canvas;
+        background-image: none;
+        color: CanvasText;
+        box-shadow: none;
+    }
+
+    .toolbar::after,
+    .status-toast::after,
+    .zen-restore::after {
+        display: none;
+    }
+
+    .bit-group legend {
+        background: Highlight;
+        color: HighlightText;
     }
 }

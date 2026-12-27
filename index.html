@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -5,14 +6,261 @@
     <meta property="og:image" content="image.jpg">
     <title>Meditations</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap">
     <link rel="stylesheet" href="style.css">
-
 </head>
- 
-<body class="body" id="gen_body">
-    <div class="child" id="gen_child">
+
+<body>
+    <main class="stage">
+        <canvas id="canvas" role="img" aria-label="Generative layered gradient artwork"></canvas>
+    </main>
+
+    <!-- Live region outside the toolbar: 1-bit paper alert banner with dithered shadow -->
+    <p id="status-toast" class="status-toast" role="status" aria-live="polite" aria-atomic="true"></p>
+
+    <!-- Pre-Win3.1 1-Bit Floating Tool Windoid -->
+    <div id="toolbar" class="toolbar" role="toolbar" focusgroup="toolbar wrap" aria-label="Meditation controls" aria-controls="canvas">
+        <div class="toolbar-grip" aria-hidden="true"></div>
+
+        <div class="toolbar-group" role="group" aria-label="Playback and history">
+            <button type="button" id="btn-prev" class="bit-btn icon-btn" aria-label="Previous meditation" aria-disabled="true" title="Previous (Left arrow)">
+                <svg class="px-icon" width="14" height="14" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true">
+                    <rect x="8" y="2" width="2" height="10" fill="currentColor" />
+                    <rect x="6" y="4" width="2" height="6" fill="currentColor" />
+                    <rect x="4" y="6" width="2" height="2" fill="currentColor" />
+                </svg>
+            </button>
+            <button type="button" id="btn-play-pause" class="bit-btn icon-btn" aria-label="Pause meditation" title="Pause (Space)">
+                <svg class="px-icon icon-pause" width="14" height="14" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true">
+                    <rect x="3" y="2" width="3" height="10" fill="currentColor" />
+                    <rect x="8" y="2" width="3" height="10" fill="currentColor" />
+                </svg>
+                <svg class="px-icon icon-play" width="14" height="14" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true">
+                    <rect x="4" y="2" width="2" height="10" fill="currentColor" />
+                    <rect x="6" y="3" width="2" height="8" fill="currentColor" />
+                    <rect x="8" y="5" width="2" height="4" fill="currentColor" />
+                    <rect x="10" y="6" width="1" height="2" fill="currentColor" />
+                </svg>
+            </button>
+            <button type="button" id="btn-next" class="bit-btn icon-btn" aria-label="New meditation" title="New meditation (Right arrow)">
+                <svg class="px-icon" width="14" height="14" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true">
+                    <rect x="4" y="2" width="2" height="10" fill="currentColor" />
+                    <rect x="6" y="4" width="2" height="6" fill="currentColor" />
+                    <rect x="8" y="6" width="2" height="2" fill="currentColor" />
+                </svg>
+            </button>
+        </div>
+
+        <span class="toolbar-sep" role="separator" aria-orientation="vertical"></span>
+
+        <div class="toolbar-group" role="group" aria-label="Save and customize">
+            <button type="button" id="btn-quick-save" class="bit-btn icon-btn icon-btn-labeled" aria-label="Save image" title="Save image (S)">
+                <!-- 1-Bit Monochrome 3.5" Diskette Icon -->
+                <svg class="px-icon" width="15" height="15" viewBox="0 0 15 15" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="currentColor" fill-rule="evenodd" d="M1 1h10l3 3v10H1V1zm2 1v4h7V2H3zm5 1h1v2H8V3zM3 8v5h9V8H3zm1 1h7v1H4V9zm0 2h5v1H4v-1z" />
+                </svg>
+                <span class="btn-label">Save</span>
+            </button>
+            <button type="button" id="btn-settings" class="bit-btn icon-btn icon-btn-labeled" popovertarget="controls-panel" aria-label="Customize settings and export options" title="Preferences">
+                <!-- 1-Bit Monochrome Control Sliders Icon -->
+                <svg class="px-icon" width="15" height="15" viewBox="0 0 15 15" shape-rendering="crispEdges" aria-hidden="true">
+                    <rect x="1" y="3" width="13" height="1" fill="currentColor" />
+                    <rect x="4" y="1" width="3" height="5" fill="currentColor" />
+                    <rect x="1" y="7" width="13" height="1" fill="currentColor" />
+                    <rect x="9" y="5" width="3" height="5" fill="currentColor" />
+                    <rect x="1" y="11" width="13" height="1" fill="currentColor" />
+                    <rect x="5" y="9" width="3" height="5" fill="currentColor" />
+                </svg>
+                <span class="btn-label">Prefs</span>
+            </button>
+            <button type="button" id="btn-zen" class="bit-btn icon-btn" aria-label="Hide controls" title="Hide controls (H)">
+                <!-- 1-Bit Window Shade / Hide Box Icon -->
+                <svg class="px-icon" width="13" height="13" viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="currentColor" fill-rule="evenodd" d="M1 1h11v11H1V1zm1 3v7h9V4H2zm2 3h5v1H4V7z" />
+                </svg>
+            </button>
+        </div>
     </div>
-    <script src="script.js"></script>
+
+    <!-- 1-Bit Minimized Desktop Icon (Zen Restore Trigger) -->
+    <button type="button" id="btn-exit-zen" class="bit-btn zen-restore" aria-label="Show controls" title="Show controls (H)" hidden>
+        <svg class="px-icon" width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <path fill="currentColor" fill-rule="evenodd" d="M1 1h14v14H1V1zm1 1v2h12V2H2zm0 3v9h12V5H2z" />
+            <rect x="3" y="6" width="2" height="2" fill="currentColor" />
+            <rect x="7" y="6" width="2" height="2" fill="currentColor" />
+            <rect x="11" y="6" width="2" height="2" fill="currentColor" />
+            <rect x="5" y="8" width="2" height="2" fill="currentColor" />
+            <rect x="9" y="8" width="2" height="2" fill="currentColor" />
+            <rect x="3" y="10" width="2" height="2" fill="currentColor" />
+            <rect x="7" y="10" width="2" height="2" fill="currentColor" />
+            <rect x="11" y="10" width="2" height="2" fill="currentColor" />
+        </svg>
+        <span class="zen-label">Meditations</span>
+    </button>
+
+    <!-- 1984-Era 1-Bit Monochrome Dialog Window Popover -->
+    <section id="controls-panel" class="controls-panel" popover="auto" aria-label="Meditation preferences and export">
+        <header class="mac-titlebar">
+            <button type="button" id="btn-close-panel" class="mac-close-box" aria-label="Close window" title="Close"></button>
+            <h1 class="mac-title">Meditations</h1>
+        </header>
+
+        <div class="panel-body">
+            <fieldset class="bit-group">
+                <legend>Composition</legend>
+
+                <div class="field-row">
+                    <label for="preset">Preset</label>
+                    <select id="preset" name="preset">
+                        <option value="original" selected>Original 1:1</option>
+                        <option value="hardedge-gallery">Hard-Edge Gallery</option>
+                        <option value="rothko-scully">Luminous Rothko / Scully</option>
+                        <option value="sculpted-poster">Sculpted Poster</option>
+                        <option value="vivid-cutpaper">Vivid Cut-Paper</option>
+                        <option value="soak-stain">Soak-Stain Atmosphere</option>
+                        <option value="chromatic-prism">Chromatic Prism</option>
+                        <option value="custom">Custom</option>
+                    </select>
+                </div>
+
+                <div class="field-row">
+                    <label for="style">Pattern</label>
+                    <select id="style" name="style">
+                        <option value="classic" selected>Classic (Original)</option>
+                        <option value="mixed">Mixed</option>
+                        <option value="flow">Atmospheric Flow</option>
+                        <option value="geometric">Geometric</option>
+                        <option value="prism">Conic Prism</option>
+                        <option value="solidgrad">Solid &amp; Gradient</option>
+                        <option value="sculpted">Sculpted Cutoffs</option>
+                        <option value="hardedge">Hard-Edge AbEx</option>
+                        <option value="softedge">Soft-Edge AbEx</option>
+                    </select>
+                </div>
+
+                <div class="field-row">
+                    <label for="palette">Palette</label>
+                    <select id="palette" name="palette">
+                        <option value="painterly">Painterly</option>
+                        <option value="random" selected>Pure Random</option>
+                        <option value="warm">Warm Dusk</option>
+                        <option value="cool">Cool Mist</option>
+                        <option value="pastel">Pastel Veil</option>
+                        <option value="earth">Earth &amp; Ochre</option>
+                        <option value="nocturne">Nocturne</option>
+                        <option value="spectrum">Bauhaus Spectrum (28)</option>
+                        <option value="albers">Albers Pigment (24)</option>
+                        <option value="chromatic">Chromatic Riot</option>
+                        <option value="rothko">Rothko / Scully Veil</option>
+                        <option value="hardedge">Post-Painterly Studio</option>
+                    </select>
+                </div>
+
+                <div class="field-row">
+                    <label for="blend">Blend</label>
+                    <select id="blend" name="blend">
+                        <option value="normal" selected>Normal</option>
+                        <option value="luminous">Luminous</option>
+                        <option value="watercolor">Watercolor</option>
+                        <option value="vivid">Vivid</option>
+                        <option value="solidgrad">Mix Solid Accents</option>
+                    </select>
+                </div>
+
+                <div class="slider-row">
+                    <div class="slider-meta">
+                        <label for="edge-softness">Edge (Hard &harr; Soft)</label>
+                        <output id="edge-softness-val" class="bit-readout" for="edge-softness">Hard</output>
+                    </div>
+                    <input type="range" id="edge-softness" min="0" max="100" value="0" step="5">
+                </div>
+            </fieldset>
+
+            <fieldset class="bit-group">
+                <legend>Motion &amp; Timing</legend>
+
+                <div class="slider-pair">
+                    <div class="slider-row">
+                        <div class="slider-meta">
+                            <label for="hold-time">Hold Time</label>
+                            <output id="hold-time-val" class="bit-readout" for="hold-time">0.5s</output>
+                        </div>
+                        <input type="range" id="hold-time" min="0" max="30" value="0.5" step="0.5">
+                    </div>
+
+                    <div class="slider-row">
+                        <div class="slider-meta">
+                            <label for="shift-pace">Shift Pace</label>
+                            <output id="shift-pace-val" class="bit-readout" for="shift-pace">2s</output>
+                        </div>
+                        <input type="range" id="shift-pace" min="0.5" max="15" value="2" step="0.5">
+                    </div>
+                </div>
+
+                <div class="slider-pair">
+                    <div class="slider-row">
+                        <div class="slider-meta">
+                            <label for="complexity">Layers</label>
+                            <output id="complexity-val" class="bit-readout" for="complexity">12</output>
+                        </div>
+                        <input type="range" id="complexity" min="3" max="23" value="12" step="1">
+                    </div>
+
+                    <div class="slider-row">
+                        <div class="slider-meta">
+                            <label for="drift">Drift</label>
+                            <output id="drift-val" class="bit-readout" for="drift">0%</output>
+                        </div>
+                        <input type="range" id="drift" min="0" max="100" value="0" step="5">
+                    </div>
+                </div>
+            </fieldset>
+
+            <fieldset class="bit-group">
+                <legend>Save Image</legend>
+
+                <div class="export-grid">
+                    <div class="field-col">
+                        <label for="export-size">Resolution</label>
+                        <select id="export-size" name="export-size">
+                            <option value="viewport" selected>Viewport</option>
+                            <option value="hd">HD (1920&times;1080)</option>
+                            <option value="4k">4K (3840&times;2160)</option>
+                            <option value="square">Square (2048&times;2048)</option>
+                            <option value="phone">Phone (1290&times;2796)</option>
+                        </select>
+                    </div>
+                    <div class="field-col">
+                        <label for="export-format">Format</label>
+                        <select id="export-format" name="export-format">
+                            <option value="image/png" selected>PNG</option>
+                            <option value="image/jpeg">JPEG</option>
+                            <option value="image/webp">WebP</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="export-actions">
+                    <button type="button" id="btn-export-download" class="bit-btn bit-btn-default">
+                        Save Image...
+                    </button>
+                    <button type="button" id="btn-export-copy" class="bit-btn">
+                        Copy PNG
+                    </button>
+                </div>
+            </fieldset>
+        </div>
+
+        <footer class="mac-statusbar" aria-label="Status and keyboard shortcuts">
+            <span id="scene-counter" class="status-cell" aria-label="History position">Card 1 / 1</span>
+            <span class="status-cell status-keys">Space:Pause &middot; &larr;&rarr;:Hist &middot; S:Save &middot; H:Hide</span>
+        </footer>
+    </section>
+
+    <script defer src="engine.js"></script>
+    <script defer src="script.js"></script>
 </body>
 
 </html>
