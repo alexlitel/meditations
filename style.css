@@ -493,55 +493,85 @@ select {
     cursor: pointer;
 }
 
-/* Progressive enhancement: 1-bit Classic Mac Pop-Up Menu */
-@supports (appearance: base-select) {
-    select,
-    select::picker(select) {
-        appearance: base-select;
-    }
+/* Progressive enhancement: 1-bit Classic Mac Pop-Up Menu (desktop fine-pointer only; mobile keeps reliable native pickers) */
+@media (hover: hover) and (pointer: fine) {
+    @supports (appearance: base-select) {
+        select,
+        select::picker(select) {
+            appearance: base-select;
+        }
 
+        select {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 0 0 6px;
+        }
+
+        select::picker-icon {
+            inline-size: 20px;
+            block-size: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--paper);
+            background-image: var(--dither-25);
+            background-size: 4px 4px;
+            color: var(--ink);
+            border-inline-start: 1px solid var(--ink);
+            font-size: 10px;
+        }
+
+        select::picker(select) {
+            background: var(--paper);
+            color: var(--ink);
+            border: 1px solid var(--ink);
+            padding: 2px;
+            margin-block: 2px;
+            max-block-size: min(260px, 45dvh);
+            overflow-y: auto;
+            box-shadow: 3px 3px 0 var(--ink);
+        }
+
+        select option {
+            padding: 3px 6px;
+            color: var(--ink);
+            cursor: pointer;
+            font-family: var(--font-pixel);
+            font-size: 13px;
+        }
+
+        select option:hover,
+        select option:checked {
+            background: var(--ink);
+            color: var(--paper);
+        }
+    }
+}
+
+@media (pointer: coarse), (hover: none) {
     select {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0 0 0 6px;
+        min-block-size: 38px;
+        padding: 4px 8px;
+        /* 16px prevents iOS Safari auto-zoom on tap */
+        font-size: 16px;
+        line-height: 1.25;
+        border-radius: 0;
     }
 
-    select::picker-icon {
+    input[type="range"] {
+        block-size: 28px;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
         inline-size: 20px;
-        block-size: 24px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background-color: var(--paper);
-        background-image: var(--dither-25);
-        background-size: 4px 4px;
-        color: var(--ink);
-        border-inline-start: 1px solid var(--ink);
-        font-size: 10px;
+        block-size: 22px;
+        margin-block-start: -6px;
     }
 
-    select::picker(select) {
-        background: var(--paper);
-        color: var(--ink);
-        border: 1px solid var(--ink);
-        padding: 2px;
-        margin-block: 2px;
-        box-shadow: 3px 3px 0 var(--ink);
-    }
-
-    select option {
-        padding: 3px 6px;
-        color: var(--ink);
-        cursor: pointer;
-        font-family: var(--font-pixel);
-        font-size: 13px;
-    }
-
-    select option:hover,
-    select option:checked {
-        background: var(--ink);
-        color: var(--paper);
+    input[type="range"]::-moz-range-thumb {
+        inline-size: 20px;
+        block-size: 22px;
     }
 }
 

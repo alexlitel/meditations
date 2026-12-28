@@ -3529,6 +3529,7 @@
             this._bakedADrift = null;
             this._bakedBId = null;
             this._bakedBDrift = null;
+            this._featheredLayerCache = new WeakMap();
 
             this.history = [];
             this.maxHistory = 15;
@@ -3600,6 +3601,7 @@
             this._bakedADrift = null;
             this._bakedBId = null;
             this._bakedBDrift = null;
+            this._featheredLayerCache = new WeakMap();
         }
 
         _syncBufferSize() {
@@ -3608,8 +3610,11 @@
             let bh = isDrifting ? this.cssHeight : this.height;
 
             if (isDrifting) {
-                const maxDim = 1280;
-                const scale = Math.min(1, maxDim / Math.max(bw, bh));
+                const maxDim = 768;
+                const maxPixels = 400000;
+                const dimScale = Math.min(1, maxDim / Math.max(bw, bh));
+                const pixScale = Math.min(1, Math.sqrt(maxPixels / Math.max(1, bw * bh)));
+                const scale = Math.min(dimScale, pixScale);
                 bw = Math.max(1, Math.round(bw * scale));
                 bh = Math.max(1, Math.round(bh * scale));
             }
@@ -3622,6 +3627,7 @@
             this.bufferA.height = bh;
             this.bufferB.width = bw;
             this.bufferB.height = bh;
+            this._featheredLayerCache = new WeakMap();
 
             for (let i = 0; i < this.history.length; i++) {
                 this.history[i].clearCaches();
@@ -3682,6 +3688,7 @@
             }
 
             if (typeof partial.edgeSoftness === 'number') {
+                this._featheredLayerCache = new WeakMap();
                 this._invalidateBakedBuffers();
             }
 
@@ -3909,31 +3916,52 @@
                 const featherPx = canFeather && i > 0 ? computeLayerFeather(layer, edgeSoftness, minDim) : 0;
 
                 if (featherPx >= 2) {
-                    if (!scratchCanvas) {
-                        if (useCache) {
+                    if (useCache) {
+                        const cacheKey = `${w}x${h}x${featherPx}`;
+                        let cached = this._featheredLayerCache.get(layer);
+                        if (!cached || cached.key !== cacheKey) {
                             if (this._scratchCanvas.width !== w || this._scratchCanvas.height !== h) {
                                 this._scratchCanvas.width = w;
                                 this._scratchCanvas.height = h;
                             }
-                            scratchCanvas = this._scratchCanvas;
-                            scratchCtx = this._scratchCtx;
-                        } else {
+                            this._scratchCtx.setTransform(1, 0, 0, 1, 0, 0);
+                            this._scratchCtx.globalCompositeOperation = 'source-over';
+                            this._scratchCtx.globalAlpha = 1;
+                            this._scratchCtx.clearRect(0, 0, w, h);
+                            layer.draw(this._scratchCtx, w, h, 0, true, opts);
+
+                            const blurred = createOffscreen(w, h);
+                            const bCtx = blurred.getContext('2d');
+                            bCtx.filter = `blur(${featherPx}px)`;
+                            bCtx.drawImage(this._scratchCanvas, 0, 0);
+                            bCtx.filter = 'none';
+
+                            cached = { key: cacheKey, canvas: blurred };
+                            this._featheredLayerCache.set(layer, cached);
+                        }
+                        const dx = (layer.vx || 0) * driftPhase * w * 0.4;
+                        const dy = (layer.vy || 0) * driftPhase * h * 0.4;
+                        targetCtx.save();
+                        targetCtx.globalCompositeOperation = layer.blendMode || 'source-over';
+                        targetCtx.drawImage(cached.canvas, dx, dy);
+                        targetCtx.restore();
+                    } else {
+                        if (!scratchCanvas) {
                             scratchCanvas = createOffscreen(w, h);
                             scratchCtx = scratchCanvas.getContext('2d');
                         }
+                        scratchCtx.setTransform(1, 0, 0, 1, 0, 0);
+                        scratchCtx.globalCompositeOperation = 'source-over';
+                        scratchCtx.globalAlpha = 1;
+                        scratchCtx.clearRect(0, 0, w, h);
+                        layer.draw(scratchCtx, w, h, driftPhase, false, opts);
+
+                        targetCtx.save();
+                        targetCtx.globalCompositeOperation = layer.blendMode || 'source-over';
+                        targetCtx.filter = `blur(${featherPx}px)`;
+                        targetCtx.drawImage(scratchCanvas, 0, 0);
+                        targetCtx.restore();
                     }
-
-                    scratchCtx.setTransform(1, 0, 0, 1, 0, 0);
-                    scratchCtx.globalCompositeOperation = 'source-over';
-                    scratchCtx.globalAlpha = 1;
-                    scratchCtx.clearRect(0, 0, w, h);
-                    layer.draw(scratchCtx, w, h, driftPhase, useCache, opts);
-
-                    targetCtx.save();
-                    targetCtx.globalCompositeOperation = layer.blendMode || 'source-over';
-                    targetCtx.filter = `blur(${featherPx}px)`;
-                    targetCtx.drawImage(scratchCanvas, 0, 0);
-                    targetCtx.restore();
                 } else {
                     layer.draw(targetCtx, w, h, driftPhase, useCache, opts);
                 }
