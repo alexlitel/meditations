@@ -1151,6 +1151,8 @@
         clearCache() {
             this._tileCanvas = null;
             this._tileKey = '';
+            this._fullCanvas = null;
+            this._fullKey = '';
             this._patternMap = new WeakMap();
         }
 
@@ -1211,13 +1213,24 @@
                 return;
             }
 
-            // Full-bleed sculpted gradient plane (zero offscreen tile allocation!)
+            // Full-bleed sculpted gradient plane: cache offscreen during active drift so we never
+            // re-trace Bézier clip paths or rebuild gradients every animation frame
             ctx.save();
             ctx.globalCompositeOperation = this.blendMode || 'source-over';
-            if (driftPhase !== 0 && (this.vx || this.vy)) {
-                ctx.translate((this.vx || 0) * driftPhase * w * 0.4, (this.vy || 0) * driftPhase * h * 0.4);
+            const dx = driftPhase !== 0 && (this.vx || this.vy) ? (this.vx || 0) * driftPhase * w * 0.4 : 0;
+            const dy = driftPhase !== 0 && (this.vx || this.vy) ? (this.vy || 0) * driftPhase * h * 0.4 : 0;
+            if (useCache && driftPhase !== 0) {
+                const key = `${w}x${h}`;
+                if (!this._fullCanvas || this._fullKey !== key) {
+                    this._fullCanvas = createOffscreen(w, h);
+                    this._paintClipped(this._fullCanvas.getContext('2d'), w, h);
+                    this._fullKey = key;
+                }
+                ctx.drawImage(this._fullCanvas, dx, dy);
+            } else {
+                if (dx || dy) ctx.translate(dx, dy);
+                this._paintClipped(ctx, w, h);
             }
-            this._paintClipped(ctx, w, h);
             ctx.restore();
         }
     }
@@ -1476,6 +1489,8 @@
         clearCache() {
             this._tileCanvas = null;
             this._tileKey = '';
+            this._fullCanvas = null;
+            this._fullKey = '';
             this._patternMap = new WeakMap();
         }
 
