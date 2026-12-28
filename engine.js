@@ -194,6 +194,34 @@
         '#e8dcc8', '#faf7f0', '#141519', '#2b2d34'
     ];
 
+    // 1980s Silicon Dreams / Bosch FGS-4000 / Quantel Paintbox / early SGI phosphor & chrome pigments
+    const SILICON_DREAMS_PIGMENTS = [
+        '#0c1026', '#161233', '#1b2448', '#2a1a4e',
+        '#0055ff', '#2a7bff', '#00d4ff', '#38e8d6',
+        '#ff1e8e', '#ff4d2e', '#ff8500', '#ffb800',
+        '#c8f000', '#00c47a', '#6d28d9', '#4a145c',
+        '#006d77', '#cfd8e3', '#8fa0b5', '#f4efe4'
+    ];
+
+    // 1990s Global Village Coffeehouse pigments (espresso, roasted sienna, terracotta, mustard ochre, faded sage, muted teal, dusty plum, kraft parchment)
+    const COFFEEHOUSE_PIGMENTS = [
+        '#2e1b14', '#4a2c20', '#6b3f2b', '#8f4f33',
+        '#b85d38', '#c97a40', '#d49a3a', '#e2b857',
+        '#6f7b58', '#8a9670', '#3e6259', '#537a76',
+        '#5a394b', '#8c5666', '#b57b78', '#d7b89c',
+        '#e8d8be', '#f2e8d5'
+    ];
+
+    function mixColor(c1, c2, t) {
+        const [r1, g1, b1] = parseRgb(c1);
+        const [r2, g2, b2] = parseRgb(c2);
+        const k = clamp(t, 0, 1);
+        const r = Math.round(r1 + (r2 - r1) * k);
+        const g = Math.round(g1 + (g2 - g1) * k);
+        const b = Math.round(b1 + (b2 - b1) * k);
+        return `rgb(${r}, ${g}, ${b})`;
+    }
+
     const SUPPORTS_CTX_FILTER = (() => {
         try {
             const c = document.createElement('canvas');
@@ -465,6 +493,41 @@
                     }
                 };
             }
+
+            case 'silicon': {
+                const accents = shuffle(SILICON_DREAMS_PIGMENTS.slice(4));
+                const pool = accents.slice(0, randInt(6, 10));
+                const ground = pick(['#0c1026', '#161233', '#1b2448', '#2a1a4e', '#dce3ec']);
+                return {
+                    name: paletteName,
+                    isPigment: true,
+                    ground,
+                    sample(alphaOverride) {
+                        const a = alphaOverride ?? (Math.random() < 0.55 ? rand(0.82, 1.0) : rand(0.4, 0.78));
+                        return hexToRgba(pick(pool), a);
+                    },
+                    sampleSolid() {
+                        return pick(pool);
+                    }
+                };
+            }
+
+            case 'coffeehouse': {
+                const pool = shuffle(COFFEEHOUSE_PIGMENTS).slice(0, randInt(7, 12));
+                const ground = pick(['#f2e8d5', '#e8d8be', '#2e1b14', '#4a2c20', '#d7b89c']);
+                return {
+                    name: paletteName,
+                    isPigment: true,
+                    ground,
+                    sample(alphaOverride) {
+                        const a = alphaOverride ?? (Math.random() < 0.45 ? rand(0.72, 0.96) : rand(0.32, 0.64));
+                        return hexToRgba(pick(pool), a);
+                    },
+                    sampleSolid() {
+                        return pick(pool);
+                    }
+                };
+            }
         }
     }
 
@@ -604,49 +667,47 @@
                 ctx.fillStyle = this._fillWithGradientOrSolid(ctx, w, h);
                 ctx.fill();
             } else if (this.kind === 'rothko') {
-                // Mark Rothko floating luminous band with built-in feathered margins (fast even without blur!)
+                // Mark Rothko matte hovering color field: subtle top-to-bottom pigment weight,
+                // soft feathered outer border (NO bright neon core stripe / fluorescent tube!)
                 const x = this.x * w;
                 const y = this.y * h;
                 const bw = this.w * w;
                 const bh = this.h * h;
-                const feather = clamp(0.12 + soft * 0.3, 0.08, 0.44);
+                const feather = clamp(0.1 + soft * 0.14, 0.08, 0.22);
 
                 const vGrad = ctx.createLinearGradient(0, y, 0, y + bh);
-                vGrad.addColorStop(0, 'rgba(0,0,0,0)');
+                vGrad.addColorStop(0, withAlpha(this.color, 0));
                 vGrad.addColorStop(feather, this.color);
-                vGrad.addColorStop(0.5, this.coreColor || this.color);
-                vGrad.addColorStop(1 - feather, this.color);
-                vGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                vGrad.addColorStop(1 - feather, this.coreColor || this.color);
+                vGrad.addColorStop(1, withAlpha(this.coreColor || this.color, 0));
 
                 ctx.fillStyle = vGrad;
                 ctx.fillRect(x, y, bw, bh);
 
-                // Subtle glowing inner halo for authentic hovering Rothko luminosity
-                const sidePad = bw * (0.04 + soft * 0.06);
-                const rx = x + bw * 0.5;
-                const ry = y + bh * 0.5;
-                const rad = Math.max(bw, bh) * 0.58;
-                const glow = ctx.createRadialGradient(rx, ry, 0, rx, ry, rad);
-                glow.addColorStop(0, this.glowColor || this.coreColor || this.color);
-                glow.addColorStop(1, 'rgba(0,0,0,0)');
+                // Subtle asymmetric atmospheric veil (keeps field painterly & matte, never chrome/neon)
+                const gx = x + bw * 0.5;
+                const gy = y + bh * 0.45;
+                const rad = Math.max(bw, bh) * 0.62;
+                const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, rad);
+                glow.addColorStop(0, withAlpha(this.glowColor || this.color, 0.18));
+                glow.addColorStop(1, withAlpha(this.glowColor || this.color, 0));
                 ctx.fillStyle = glow;
-                ctx.fillRect(x - sidePad * 0.5, y - bh * 0.06, bw + sidePad, bh * 1.12);
+                ctx.fillRect(x, y, bw, bh);
             } else if (this.kind === 'scullybar') {
-                // Sean Scully / Pat Steir stacked heavy bar with rich interior gradient and bleeding seams
+                // Sean Scully / Pat Steir matte pigment block with subtle directional tonal shift and soft outer bleed (NO glossy center tube!)
                 const x = this.x * w;
                 const y = this.y * h;
                 const bw = this.w * w;
                 const bh = this.h * h;
-                const bleed = clamp(0.05 + soft * 0.22, 0.02, 0.34);
+                const bleed = clamp(0.06 + soft * 0.14, 0.04, 0.2);
 
                 const grad = this.vertical
                     ? ctx.createLinearGradient(x, 0, x + bw, 0)
                     : ctx.createLinearGradient(0, y, 0, y + bh);
-                grad.addColorStop(0, this.edgeFade ? 'rgba(0,0,0,0)' : this.color);
+                grad.addColorStop(0, this.edgeFade ? withAlpha(this.color, 0) : this.color);
                 grad.addColorStop(bleed, this.color);
-                grad.addColorStop(0.5, this.midColor || this.color);
                 grad.addColorStop(1 - bleed, this.color2 || this.color);
-                grad.addColorStop(1, this.edgeFade ? 'rgba(0,0,0,0)' : (this.color2 || this.color));
+                grad.addColorStop(1, this.edgeFade ? withAlpha(this.color2 || this.color, 0) : (this.color2 || this.color));
 
                 ctx.fillStyle = grad;
                 ctx.fillRect(x, y, bw, bh);
@@ -1865,6 +1926,457 @@
 
     // ---------- Curated Compositional Archetype Builders (Gallery-Grade) ----------
 
+    /**
+     * Appends multi-scale, chord-locked optical depth layers tailored to each pattern mode so the
+     * `Layers` slider genuinely scales compositional complexity across all non-classic presets
+     * (recreating the emergent intersecting richness of `Original 1:1` without mud or wallpaper).
+     */
+    function appendGenerativeDepthLayers(layers, chord, paletteCtx, blendProfile, complexity, mode) {
+        const extraCount = clamp(Math.round(complexity * 0.75) - 2, 2, 12);
+        const colors = [chord.primary, chord.secondary, chord.accent, chord.glow, chord.ground];
+        const isDarkGround = luminance(chord.ground) < 0.42;
+
+        const pickChordColor = (idx, shift = 0) => colors[(idx + shift) % colors.length];
+        const pickSafeBlend = (preferred) => {
+            if (blendProfile === 'watercolor') return pick(['multiply', 'multiply', 'source-over', 'soft-light']);
+            if (blendProfile === 'luminous') return pick(['screen', 'soft-light', 'source-over']);
+            if (blendProfile === 'vivid') return pick(['overlay', 'hard-light', 'source-over', 'soft-light']);
+            if (blendProfile === 'solidgrad') return 'source-over';
+            return pick(preferred);
+        };
+
+        for (let i = 0; i < extraCount; i++) {
+            const c1 = pickChordColor(i);
+            const c2 = pickChordColor(i, 2);
+            const alpha = rand(0.18, 0.44);
+
+            if (mode === 'hardedge') {
+                const roll = Math.random();
+                if (roll < 0.48) {
+                    // Crisp Albers/Held translucent hard-cut tiled gradient plane creating emergent sub-facets
+                    const stop = randInt(22, 78) / 100;
+                    const m = rand(28, 86);
+                    layers.push(new GradientLayer({
+                        type: 'linear',
+                        angle: pick([0, 30, 45, 60, 90, 120, 135, 150, 180, 225, 270, 315]),
+                        measureX: m,
+                        measureY: m,
+                        fullHeight: Math.random() < 0.55,
+                        squareTile: false,
+                        alignX: 0.5,
+                        alignY: 0,
+                        blendMode: pickSafeBlend(['source-over', 'multiply', 'soft-light', 'overlay']),
+                        edgeBias: 'hard',
+                        softFlag: false,
+                        stops: [
+                            { pos: stop, color: withAlpha(c1, rand(0.2, 0.4)) },
+                            { pos: stop, color: 'rgba(0,0,0,0)' }
+                        ],
+                        vx: rand(-0.005, 0.005),
+                        vy: rand(-0.005, 0.005)
+                    }));
+                } else {
+                    const x0 = rand(-0.08, 0.65);
+                    const y0 = rand(-0.08, 0.65);
+                    const spanX = rand(0.26, 0.68);
+                    const spanY = rand(0.26, 0.68);
+                    layers.push(new AbExLayer({
+                        kind: Math.random() < 0.55 ? 'fold' : 'conduit',
+                        fillMode: 'solid',
+                        color: withAlpha(c1, rand(0.22, 0.42)),
+                        pts: [
+                            [x0, y0],
+                            [x0 + spanX, y0 + rand(-0.12, 0.12)],
+                            [x0 + spanX * rand(0.45, 0.95), y0 + spanY],
+                            [x0 + rand(-0.1, 0.1), y0 + spanY * rand(0.55, 1.0)]
+                        ],
+                        x: x0, y: y0, w: rand(0.14, 0.42), h: rand(0.35, 0.95),
+                        skew: rand(-0.06, 0.06), tilt: rand(-0.04, 0.04),
+                        blendMode: pickSafeBlend(['source-over', 'multiply', 'soft-light']),
+                        edgeBias: 'hard',
+                        softFlag: false,
+                        vx: rand(-0.003, 0.003),
+                        vy: rand(-0.003, 0.003)
+                    }));
+                }
+            } else if (mode === 'softedge') {
+                // Overlapping matte pours & atmospheric edges — NEVER bright-center fluorescent tubes!
+                const roll = Math.random();
+                if (roll < 0.36) {
+                    const u = rand(-0.04, 0.66);
+                    const span = rand(0.26, 0.58);
+                    layers.push(new AbExLayer({
+                        kind: 'drape',
+                        pts: Math.random() < 0.5
+                            ? [[u, -0.05], [u + span, -0.05], [u + span * rand(0.6, 1.2), 1.05], [u + rand(-0.18, 0.18), 1.05]]
+                            : [[-0.05, u], [1.05, u + rand(-0.18, 0.18)], [1.05, u + span + rand(-0.14, 0.14)], [-0.05, u + span * rand(0.6, 1.2)]],
+                        fillMode: 'gradient',
+                        gradType: 'linear',
+                        gradAngle: randInt(0, 360),
+                        stops: [
+                            { pos: 0, color: withAlpha(c1, 0) },
+                            { pos: 0.34, color: withAlpha(c1, rand(0.22, 0.4)) },
+                            { pos: 0.66, color: withAlpha(c2, rand(0.18, 0.36)) },
+                            { pos: 1, color: withAlpha(c2, 0) }
+                        ],
+                        blendMode: pickSafeBlend(['source-over', 'multiply', 'soft-light']),
+                        edgeBias: 'soft',
+                        softFlag: true,
+                        vx: rand(-0.003, 0.003),
+                        vy: rand(-0.003, 0.003)
+                    }));
+                } else if (roll < 0.7) {
+                    layers.push(new AbExLayer({
+                        kind: 'bloomclip',
+                        vertical: Math.random() < 0.5,
+                        flipSide: Math.random() < 0.5,
+                        v0: rand(0.15, 0.85),
+                        v1: rand(0.15, 0.85),
+                        cx: rand(0.12, 0.88),
+                        cy: rand(0.12, 0.88),
+                        radius: rand(0.28, 0.58),
+                        color: withAlpha(c1, rand(0.22, 0.42)),
+                        midColor: withAlpha(c2, rand(0.14, 0.28)),
+                        blendMode: pickSafeBlend(['multiply', 'soft-light', 'source-over']),
+                        edgeBias: 'soft',
+                        softFlag: true,
+                        vx: rand(-0.003, 0.003),
+                        vy: rand(-0.003, 0.003)
+                    }));
+                } else {
+                    layers.push(new AbExLayer({
+                        kind: 'tension',
+                        vertical: Math.random() < 0.5,
+                        flipSide: Math.random() < 0.5,
+                        v0: rand(0.16, 0.84),
+                        v1: rand(0.16, 0.84),
+                        fadeSpan: rand(0.28, 0.58),
+                        color: withAlpha(c1, rand(0.2, 0.38)),
+                        midColor: withAlpha(c2, rand(0.12, 0.24)),
+                        blendMode: pickSafeBlend(['multiply', 'soft-light', 'source-over']),
+                        edgeBias: 'soft',
+                        softFlag: true,
+                        vx: rand(-0.003, 0.003),
+                        vy: rand(-0.003, 0.003)
+                    }));
+                }
+            } else if (mode === 'sculpted' || mode === 'solidgrad') {
+                const cut = pick(['lens', 'facet', 'stepped', 'bezier']);
+                const layer = createSculptedCutoffLayer(paletteCtx, blendProfile, i + 2, [cut]);
+                layer.tiled = (cut === 'stepped') && Math.random() < 0.35;
+                layer.measureX = rand(40, 80);
+                layer.measureY = layer.measureX;
+                layer.fillMode = Math.random() < 0.38 ? 'solid' : 'gradient';
+                layer.solidColor = withAlpha(c1, rand(0.22, 0.4));
+                layer.gradType = 'linear';
+                layer.gradAngle = randInt(0, 360);
+                layer.stops = [
+                    { pos: 0, color: withAlpha(c1, rand(0.24, 0.44)) },
+                    { pos: 1, color: withAlpha(c2, rand(0.06, 0.22)) }
+                ];
+                layer.blendMode = mode === 'solidgrad'
+                    ? pickSafeBlend(['source-over', 'multiply', 'soft-light'])
+                    : pickSafeBlend(['source-over', 'multiply', 'soft-light', 'overlay']);
+                layer.edgeBias = Math.random() < 0.72 ? 'hard' : 'asymmetric';
+                layer.softFlag = false;
+                layers.push(layer);
+            } else if (mode === 'prism') {
+                if (Math.random() < 0.55) {
+                    const layer = createSculptedCutoffLayer(paletteCtx, blendProfile, i + 2, ['facet', 'lens']);
+                    layer.tiled = false;
+                    layer.fillMode = 'gradient';
+                    layer.gradType = 'linear';
+                    layer.gradAngle = randInt(0, 360);
+                    layer.stops = [
+                        { pos: 0, color: withAlpha(c1, rand(0.22, 0.44)) },
+                        { pos: 1, color: 'rgba(0,0,0,0)' }
+                    ];
+                    layer.blendMode = pickSafeBlend(['screen', 'soft-light', 'overlay', 'source-over']);
+                    layer.edgeBias = 'hard';
+                    layer.softFlag = false;
+                    layers.push(layer);
+                } else {
+                    const stop = randInt(18, 82) / 100;
+                    const m = rand(34, 88);
+                    layers.push(new GradientLayer({
+                        type: 'linear',
+                        angle: randInt(0, 360),
+                        measureX: m,
+                        measureY: m,
+                        fullHeight: true,
+                        squareTile: false,
+                        alignX: 0.5,
+                        alignY: 0,
+                        blendMode: pickSafeBlend(['screen', 'soft-light', 'source-over']),
+                        edgeBias: 'hard',
+                        softFlag: false,
+                        stops: [
+                            { pos: stop, color: withAlpha(c1, rand(0.2, 0.38)) },
+                            { pos: stop, color: 'rgba(0,0,0,0)' }
+                        ],
+                        vx: rand(-0.005, 0.005),
+                        vy: rand(-0.005, 0.005)
+                    }));
+                }
+            } else if (mode === 'flow') {
+                if (Math.random() < 0.65) {
+                    const layer = createSculptedCutoffLayer(paletteCtx, blendProfile, i + 2, ['bezier', 'lens']);
+                    layer.tiled = false;
+                    layer.fillMode = 'gradient';
+                    layer.gradType = Math.random() < 0.6 ? 'linear' : 'radial';
+                    layer.gradAngle = randInt(0, 360);
+                    layer.stops = [
+                        { pos: 0, color: withAlpha(c1, rand(0.22, 0.42)) },
+                        { pos: 0.65, color: withAlpha(c2, rand(0.1, 0.24)) },
+                        { pos: 1, color: 'rgba(0,0,0,0)' }
+                    ];
+                    layer.blendMode = pickSafeBlend(['source-over', 'soft-light', 'screen', 'multiply']);
+                    layer.edgeBias = 'soft';
+                    layer.softFlag = true;
+                    layers.push(layer);
+                } else {
+                    layers.push(new GradientLayer({
+                        type: 'radial',
+                        centerX: rand(0.15, 0.85),
+                        centerY: rand(0.15, 0.85),
+                        radiusScale: rand(0.45, 0.9),
+                        measureX: 100,
+                        measureY: 100,
+                        fullHeight: true,
+                        squareTile: false,
+                        alignX: 0.5,
+                        alignY: 0,
+                        blendMode: pickSafeBlend(['soft-light', 'screen', 'source-over']),
+                        edgeBias: 'soft',
+                        softFlag: true,
+                        stops: [
+                            { pos: 0, color: withAlpha(c1, rand(0.22, 0.38)) },
+                            { pos: 1, color: 'rgba(0,0,0,0)' }
+                        ],
+                        vx: rand(-0.004, 0.004),
+                        vy: rand(-0.004, 0.004)
+                    }));
+                }
+            } else if (mode === 'geometric') {
+                const roll = Math.random();
+                if (roll < 0.4) {
+                    const layer = createSculptedCutoffLayer(paletteCtx, blendProfile, i + 2, ['stepped', 'facet']);
+                    layer.tiled = Math.random() < 0.45;
+                    layer.measureX = rand(28, 62);
+                    layer.measureY = layer.measureX;
+                    layer.fillMode = 'solid';
+                    layer.solidColor = withAlpha(c1, rand(0.18, 0.36));
+                    layer.blendMode = pickSafeBlend(['source-over', 'multiply', 'soft-light']);
+                    layer.edgeBias = 'hard';
+                    layer.softFlag = false;
+                    layers.push(layer);
+                } else if (roll < 0.72) {
+                    const bands = randInt(2, 4);
+                    const stops = [];
+                    for (let b = 0; b < bands; b++) {
+                        const col = b % 2 === 0 ? withAlpha(c1, rand(0.16, 0.34)) : 'rgba(0,0,0,0)';
+                        stops.push({ pos: b / bands, color: col }, { pos: (b + 1) / bands, color: col });
+                    }
+                    const m = rand(22, 58);
+                    layers.push(new GradientLayer({
+                        type: 'stripes',
+                        angle: pick([0, 45, 90, 135]),
+                        stops,
+                        measureX: m,
+                        measureY: m,
+                        fullHeight: Math.random() < 0.5,
+                        squareTile: false,
+                        alignX: 0.5,
+                        alignY: 0,
+                        blendMode: pickSafeBlend(['source-over', 'multiply', 'soft-light']),
+                        edgeBias: 'hard',
+                        softFlag: false,
+                        vx: rand(-0.005, 0.005),
+                        vy: rand(-0.005, 0.005)
+                    }));
+                } else {
+                    const sz = rand(20, 52);
+                    layers.push(new GradientLayer({
+                        type: 'checkers',
+                        checkerVariant: 'diagonal',
+                        color1: withAlpha(c1, rand(0.14, 0.28)),
+                        color2: 'rgba(0,0,0,0)',
+                        measureX: sz,
+                        measureY: sz,
+                        fullHeight: false,
+                        squareTile: true,
+                        alignX: 0.5,
+                        alignY: 0.5,
+                        blendMode: pickSafeBlend(['source-over', 'multiply']),
+                        edgeBias: 'hard',
+                        softFlag: false,
+                        vx: rand(-0.004, 0.004),
+                        vy: rand(-0.004, 0.004)
+                    }));
+                }
+            } else if (mode === 'mixed') {
+                const roll = Math.random();
+                if (roll < 0.36) {
+                    const stop = randInt(16, 84) / 100;
+                    const m = rand(26, 90);
+                    layers.push(new GradientLayer({
+                        type: 'linear',
+                        angle: randInt(0, 360),
+                        measureX: m,
+                        measureY: m,
+                        fullHeight: Math.random() < 0.55,
+                        squareTile: false,
+                        alignX: 0.5,
+                        alignY: 0,
+                        blendMode: pickSafeBlend(['source-over', 'multiply', 'soft-light', 'screen']),
+                        edgeBias: Math.random() < 0.65 ? 'hard' : 'soft',
+                        softFlag: Math.random() < 0.35,
+                        stops: [
+                            { pos: stop, color: withAlpha(c1, rand(0.22, 0.44)) },
+                            { pos: stop, color: 'rgba(0,0,0,0)' }
+                        ],
+                        vx: rand(-0.006, 0.006),
+                        vy: rand(-0.006, 0.006)
+                    }));
+                } else if (roll < 0.72) {
+                    const layer = createSculptedCutoffLayer(paletteCtx, blendProfile, i + 2, ['lens', 'facet', 'stepped', 'bezier']);
+                    layer.tiled = false;
+                    layer.fillMode = 'gradient';
+                    layer.gradType = 'linear';
+                    layer.gradAngle = randInt(0, 360);
+                    layer.stops = [
+                        { pos: 0, color: withAlpha(c1, rand(0.22, 0.44)) },
+                        { pos: 1, color: 'rgba(0,0,0,0)' }
+                    ];
+                    layer.blendMode = pickSafeBlend(['source-over', 'multiply', 'soft-light', 'screen']);
+                    layer.edgeBias = Math.random() < 0.6 ? 'hard' : 'asymmetric';
+                    layers.push(layer);
+                } else {
+                    layers.push(new AbExLayer({
+                        kind: 'tension',
+                        vertical: Math.random() < 0.5,
+                        flipSide: Math.random() < 0.5,
+                        v0: rand(0.18, 0.82),
+                        v1: rand(0.18, 0.82),
+                        fadeSpan: rand(0.3, 0.6),
+                        color: withAlpha(c1, rand(0.22, 0.4)),
+                        midColor: withAlpha(c2, rand(0.12, 0.24)),
+                        blendMode: pickSafeBlend(['soft-light', 'multiply', 'source-over']),
+                        edgeBias: 'asymmetric',
+                        softFlag: true,
+                        vx: rand(-0.003, 0.003),
+                        vy: rand(-0.003, 0.003)
+                    }));
+                }
+            } else if (mode === 'silicon') {
+                // Flat 2D CRT/broadcast signal intersections — NO 3D shading, NO rolling sine hills, NO automatic zips!
+                const roll = Math.random();
+                if (roll < 0.4) {
+                    const stop = randInt(20, 80) / 100;
+                    const m = rand(30, 84);
+                    layers.push(new GradientLayer({
+                        type: 'linear',
+                        angle: pick([15, 35, 45, 75, 135, 165, 225, 315]),
+                        measureX: m,
+                        measureY: m,
+                        fullHeight: true,
+                        squareTile: false,
+                        alignX: 0.5,
+                        alignY: 0,
+                        blendMode: isDarkGround
+                            ? pickSafeBlend(['screen', 'soft-light', 'source-over'])
+                            : pickSafeBlend(['source-over', 'multiply', 'soft-light']),
+                        edgeBias: 'hard',
+                        softFlag: false,
+                        stops: [
+                            { pos: stop, color: withAlpha(c1, rand(0.22, 0.42)) },
+                            { pos: stop, color: 'rgba(0,0,0,0)' }
+                        ],
+                        vx: rand(-0.005, 0.005),
+                        vy: rand(-0.005, 0.005)
+                    }));
+                } else if (roll < 0.8) {
+                    const cut = pick(['stepped', 'facet', 'lens']);
+                    const layer = createSculptedCutoffLayer(paletteCtx, blendProfile, i + 2, [cut]);
+                    layer.tiled = false;
+                    layer.fillMode = Math.random() < 0.35 ? 'solid' : 'gradient';
+                    layer.solidColor = withAlpha(c1, rand(0.24, 0.42));
+                    layer.gradType = 'linear';
+                    layer.gradAngle = pick([0, 45, 90, 135, 180, 225, 315]);
+                    layer.stops = [
+                        { pos: 0, color: withAlpha(c1, rand(0.26, 0.46)) },
+                        { pos: 1, color: withAlpha(c2, rand(0.06, 0.2)) }
+                    ];
+                    layer.blendMode = isDarkGround
+                        ? pickSafeBlend(['screen', 'soft-light', 'source-over'])
+                        : pickSafeBlend(['source-over', 'soft-light', 'multiply']);
+                    layer.edgeBias = 'hard';
+                    layer.softFlag = false;
+                    layers.push(layer);
+                } else {
+                    const cx = pick([0, 1]);
+                    const cy = pick([0, 1]);
+                    const a0 = cx === 0 ? (cy === 0 ? 0 : -Math.PI / 2) : (cy === 0 ? Math.PI / 2 : Math.PI);
+                    layers.push(new AbExLayer({
+                        kind: 'quartercut',
+                        fillMode: 'solid',
+                        color: withAlpha(c1, rand(0.2, 0.38)),
+                        cx, cy, r: rand(0.28, 0.72),
+                        a0, a1: a0 + Math.PI / 2,
+                        blendMode: isDarkGround
+                            ? pickSafeBlend(['screen', 'soft-light', 'source-over'])
+                            : pickSafeBlend(['source-over', 'multiply']),
+                        edgeBias: 'hard',
+                        softFlag: false,
+                        vx: 0, vy: 0
+                    }));
+                }
+            } else if (mode === 'coffeehouse') {
+                // Warm 1990s risograph/woodblock ink overprints — NO awning voids, NO floating pebble blobs!
+                const roll = Math.random();
+                if (roll < 0.48) {
+                    const cut = pick(['stepped', 'facet', 'lens']);
+                    const layer = createSculptedCutoffLayer(paletteCtx, blendProfile, i + 2, [cut]);
+                    layer.tiled = false;
+                    layer.fillMode = Math.random() < 0.42 ? 'solid' : 'gradient';
+                    layer.solidColor = withAlpha(c1, rand(0.22, 0.44));
+                    layer.gradType = 'linear';
+                    layer.gradAngle = randInt(0, 360);
+                    layer.stops = [
+                        { pos: 0, color: withAlpha(c1, rand(0.26, 0.46)) },
+                        { pos: 1, color: withAlpha(c2, rand(0.08, 0.24)) }
+                    ];
+                    layer.blendMode = pickSafeBlend(['multiply', 'multiply', 'source-over', 'soft-light']);
+                    layer.edgeBias = 'hard';
+                    layer.softFlag = false;
+                    layers.push(layer);
+                } else {
+                    const stop = randInt(20, 80) / 100;
+                    const m = rand(32, 86);
+                    layers.push(new GradientLayer({
+                        type: 'linear',
+                        angle: pick([0, 30, 60, 90, 120, 150, 180, 210, 300, 330]),
+                        measureX: m,
+                        measureY: m,
+                        fullHeight: Math.random() < 0.55,
+                        squareTile: false,
+                        alignX: 0.5,
+                        alignY: 0,
+                        blendMode: pickSafeBlend(['multiply', 'source-over', 'soft-light']),
+                        edgeBias: 'hard',
+                        softFlag: false,
+                        stops: [
+                            { pos: stop, color: withAlpha(c1, rand(0.2, 0.4)) },
+                            { pos: stop, color: 'rgba(0,0,0,0)' }
+                        ],
+                        vx: rand(-0.004, 0.004),
+                        vy: rand(-0.004, 0.004)
+                    }));
+                }
+            }
+        }
+    }
+
     function buildHardEdgeAbExScene(paletteCtx, blendProfile, complexity) {
         const chord = buildColorChord(paletteCtx);
         const layers = [];
@@ -1913,26 +2425,27 @@
                 blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
             }));
 
-            // Optional Rockburne folded accent plane or crisp Newman zip
+            // Optional Rockburne edge-anchored architectural plane or crisp structural seam (NO floating sticker triangles!)
             if (complexity >= 6) {
-                if (Math.random() < 0.55) {
+                if (Math.random() < 0.45) {
                     layers.push(new AbExLayer({
                         kind: 'zip',
                         vertical: Math.random() < 0.75,
-                        pos: pick([0.382, 0.618, splitA, splitB]),
-                        thickness: rand(0.012, 0.032),
+                        pos: splitA,
+                        thickness: rand(0.012, 0.028),
                         color: chord.accent,
                         softEdgeColor: withAlpha(chord.accent, 0),
                         blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
                     }));
                 } else {
-                    const gx = pick([0.382, 0.618]);
-                    const gy = pick([0.382, 0.618]);
+                    const rightAnchor = Math.random() < 0.5;
                     layers.push(new AbExLayer({
                         kind: 'fold',
                         fillMode: 'solid',
                         color: chord.accent,
-                        pts: [[gx, gy], [gx + rand(0.22, 0.45), gy + rand(-0.1, 0.1)], [gx + rand(0.1, 0.35), gy + rand(0.22, 0.45)]],
+                        pts: rightAnchor
+                            ? [[rand(0.56, 0.76), 0], [1, 0], [1, rand(0.42, 0.76)], [rand(0.66, 0.84), rand(0.28, 0.62)]]
+                            : [[0, 0], [rand(0.24, 0.44), 0], [rand(0.14, 0.34), rand(0.32, 0.64)], [0, rand(0.42, 0.78)]],
                         blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
                     }));
                 }
@@ -2074,20 +2587,25 @@
             }));
         }
 
+        appendGenerativeDepthLayers(layers, chord, paletteCtx, blendProfile, complexity, 'hardedge');
         return { ground: chord.ground, layers };
     }
 
     function buildSoftEdgeAbExScene(paletteCtx, blendProfile, complexity) {
         const chord = buildColorChord(paletteCtx);
         const layers = [];
-        const archetype = pick(['rothko-stack', 'scully-bars', 'gilliam-veil']);
+        // Never feed rigid stripe bars into watercolor soak-stain mode — keep soak-stain deeply atmospheric & organic!
+        const isWatercolor = blendProfile === 'watercolor';
+        const archetype = isWatercolor
+            ? pick(['gilliam-veil', 'rothko-stack'])
+            : pick(['rothko-stack', 'scully-bars', 'gilliam-veil']);
 
         // Luminous atmospheric under-ground
         layers.push(new GradientLayer({
             type: 'radial',
-            centerX: 0.5, centerY: 0.5, radiusScale: 0.95,
+            centerX: pick([0.32, 0.5, 0.68]), centerY: pick([0.36, 0.5, 0.64]), radiusScale: 1.05,
             stops: [
-                { pos: 0, color: withAlpha(chord.glow, 0.35) },
+                { pos: 0, color: withAlpha(chord.glow, isWatercolor ? 0.52 : 0.38) },
                 { pos: 1, color: chord.ground }
             ],
             measureX: 100, measureY: 100, fullHeight: true, squareTile: false,
@@ -2097,200 +2615,232 @@
         if (archetype === 'rothko-stack') {
             // Authentic Mark Rothko: 2 or 3 intentionally stacked horizontal floating fields with breathing margins
             const bandCount = complexity >= 10 ? 3 : pick([2, 3]);
-            const marginX = rand(0.05, 0.1);
+            const marginX = rand(0.05, 0.09);
             const bandW = 1 - marginX * 2;
             const heights = bandCount === 2
-                ? [rand(0.42, 0.54), rand(0.26, 0.38)]
-                : [rand(0.26, 0.34), rand(0.28, 0.38), rand(0.14, 0.22)];
+                ? [rand(0.44, 0.54), rand(0.26, 0.36)]
+                : [rand(0.26, 0.34), rand(0.28, 0.36), rand(0.14, 0.22)];
             const colors = [chord.primary, chord.secondary, chord.accent];
-            let cursorY = rand(0.05, 0.09);
+            let cursorY = rand(0.05, 0.08);
 
             for (let i = 0; i < bandCount; i++) {
                 const bh = heights[i];
                 const col = colors[i % colors.length];
-                const core = i === 0 ? chord.glow : colors[(i + 1) % colors.length];
+                const shiftCol = mixColor(col, i === 0 ? chord.glow : chord.ground, isWatercolor ? 0.28 : 0.2);
                 layers.push(new AbExLayer({
                     kind: 'rothko',
                     x: marginX,
                     y: cursorY,
                     w: bandW,
                     h: bh,
-                    color: withAlpha(col, rand(0.78, 0.94)),
-                    coreColor: withAlpha(core, rand(0.35, 0.65)),
-                    glowColor: withAlpha(chord.glow, rand(0.22, 0.45)),
-                    blendMode: 'source-over',
-                    edgeBias: 'asymmetric',
+                    color: withAlpha(col, isWatercolor ? rand(0.76, 0.9) : rand(0.88, 0.98)),
+                    coreColor: withAlpha(shiftCol, isWatercolor ? rand(0.7, 0.86) : rand(0.84, 0.96)),
+                    glowColor: withAlpha(chord.glow, rand(0.2, 0.36)),
+                    blendMode: isWatercolor && i > 0 ? 'multiply' : 'source-over',
+                    edgeBias: 'soft',
                     softFlag: true,
                     vx: 0, vy: 0
                 }));
-                cursorY += bh + rand(0.025, 0.055);
+                cursorY += bh + rand(0.025, 0.05);
             }
         } else if (archetype === 'scully-bars') {
-            // Sean Scully / Pat Steir: structured architectural stacked bars with bleeding luminous seams
-            const splitX = pick([0.382, 0.5, 0.618]);
-            const leftRows = randInt(3, 5);
-            const rightCols = randInt(2, 4);
-            const barColors = [chord.primary, chord.secondary, chord.ground, chord.accent, chord.glow];
+            // Sean Scully matte heavy architectural blocks with breathing dark ground seams (NO glossy tubes!)
+            const splitX = pick([0.382, 0.618]);
+            const gap = 0.014;
+            const leftRows = randInt(2, 3);
+            const rightCols = randInt(2, 3);
+            const barColors = [chord.primary, chord.secondary, chord.accent, chord.glow];
 
-            // Left block: horizontal stacked bleeding bars
+            const availH = 1 - gap * (leftRows + 1);
+            const rowH = availH / leftRows;
             for (let r = 0; r < leftRows; r++) {
-                const h = 1 / leftRows;
                 const c1 = barColors[r % barColors.length];
-                const c2 = barColors[(r + 1) % barColors.length];
+                const c2 = mixColor(c1, chord.ground, 0.22);
                 layers.push(new AbExLayer({
                     kind: 'scullybar',
                     vertical: false,
-                    x: 0, y: r * h, w: splitX, h: h * 1.04,
-                    color: withAlpha(c1, 0.88),
-                    midColor: withAlpha(c2, 0.42),
-                    color2: withAlpha(c1, 0.85),
-                    edgeFade: true,
+                    x: gap, y: gap + r * (rowH + gap), w: splitX - gap * 1.5, h: rowH,
+                    color: c1,
+                    color2: c2,
+                    edgeFade: false,
                     blendMode: 'source-over',
                     edgeBias: 'asymmetric',
-                    softFlag: true,
+                    softFlag: false,
                     vx: 0, vy: 0
                 }));
             }
 
-            // Right block: vertical stacked bleeding bars
-            const rw = (1 - splitX) / rightCols;
+            const rightW = 1 - splitX - gap * 1.5;
+            const colW = (rightW - gap * (rightCols - 1)) / rightCols;
             for (let c = 0; c < rightCols; c++) {
                 const c1 = barColors[(c + 2) % barColors.length];
-                const c2 = barColors[(c + 3) % barColors.length];
+                const c2 = mixColor(c1, chord.ground, 0.26);
                 layers.push(new AbExLayer({
                     kind: 'scullybar',
                     vertical: true,
-                    x: splitX + c * rw, y: 0, w: rw * 1.04, h: 1,
-                    color: withAlpha(c1, 0.88),
-                    midColor: withAlpha(c2, 0.45),
-                    color2: withAlpha(c1, 0.84),
-                    edgeFade: true,
+                    x: splitX + gap * 0.5 + c * (colW + gap), y: gap, w: colW, h: 1 - gap * 2,
+                    color: c1,
+                    color2: c2,
+                    edgeFade: false,
                     blendMode: 'source-over',
                     edgeBias: 'asymmetric',
-                    softFlag: true,
+                    softFlag: false,
                     vx: 0, vy: 0
                 }));
             }
         } else {
-            // Sam Gilliam / Helen Frankenthaler / 1990s edge tension: generous ground + 2-3 sweeping diagonal veils + 1 crisp-to-mist horizon
+            // Helen Frankenthaler / Sam Gilliam soak-stain: layered translucent pigment pours across warm/deep ground
+            const pourBlend = isWatercolor ? 'multiply' : 'source-over';
             layers.push(new AbExLayer({
-                kind: 'drape',
-                pts: [[rand(-0.05, 0.25), -0.05], [rand(0.55, 0.88), -0.05], [rand(0.45, 0.95), 1.05], [rand(-0.05, 0.35), 1.05]],
-                fillMode: 'gradient', gradType: 'linear', gradAngle: randInt(20, 70),
-                stops: [
-                    { pos: 0, color: 'rgba(0,0,0,0)' },
-                    { pos: 0.3, color: withAlpha(chord.primary, 0.72) },
-                    { pos: 0.7, color: withAlpha(chord.glow, 0.58) },
-                    { pos: 1, color: 'rgba(0,0,0,0)' }
-                ],
+                kind: 'bloomclip',
+                vertical: Math.random() < 0.5, flipSide: Math.random() < 0.5,
+                v0: rand(0.18, 0.42), v1: rand(0.28, 0.58),
+                cx: rand(0.2, 0.55), cy: rand(0.22, 0.58),
+                radius: rand(0.55, 0.85),
+                color: withAlpha(chord.primary, isWatercolor ? 0.78 : 0.86),
+                midColor: withAlpha(chord.glow, 0.45),
                 blendMode: 'source-over', edgeBias: 'soft', softFlag: true, vx: 0, vy: 0
             }));
 
             layers.push(new AbExLayer({
-                kind: 'bloomclip',
-                vertical: false, flipSide: Math.random() < 0.5,
-                v0: rand(0.32, 0.68), v1: rand(0.28, 0.72),
-                cx: rand(0.25, 0.75), cy: rand(0.25, 0.75),
-                radius: rand(0.48, 0.78),
-                color: withAlpha(chord.secondary, 0.82),
-                midColor: withAlpha(chord.glow, 0.48),
-                blendMode: 'source-over', edgeBias: 'asymmetric', softFlag: true, vx: 0, vy: 0
+                kind: 'drape',
+                pts: [[rand(-0.06, 0.22), -0.06], [rand(0.58, 0.92), -0.06], [rand(0.42, 0.88), 1.06], [rand(-0.06, 0.34), 1.06]],
+                fillMode: 'gradient', gradType: 'linear', gradAngle: randInt(15, 75),
+                stops: [
+                    { pos: 0, color: withAlpha(chord.secondary, 0) },
+                    { pos: 0.28, color: withAlpha(chord.secondary, isWatercolor ? 0.68 : 0.78) },
+                    { pos: 0.72, color: withAlpha(chord.glow, 0.52) },
+                    { pos: 1, color: withAlpha(chord.secondary, 0) }
+                ],
+                blendMode: pourBlend, edgeBias: 'soft', softFlag: true, vx: 0, vy: 0
             }));
 
             layers.push(new AbExLayer({
                 kind: 'tension',
                 vertical: Math.random() < 0.5, flipSide: Math.random() < 0.5,
-                v0: rand(0.25, 0.75), v1: rand(0.25, 0.75),
-                fadeSpan: rand(0.42, 0.75),
-                color: withAlpha(chord.accent, 0.78),
-                midColor: withAlpha(chord.primary, 0.38),
-                blendMode: 'source-over', edgeBias: 'asymmetric', softFlag: true, vx: 0, vy: 0
+                v0: rand(0.32, 0.76), v1: rand(0.22, 0.68),
+                fadeSpan: rand(0.38, 0.68),
+                color: withAlpha(chord.accent, isWatercolor ? 0.72 : 0.82),
+                midColor: withAlpha(chord.primary, 0.34),
+                blendMode: pourBlend, edgeBias: 'asymmetric', softFlag: true, vx: 0, vy: 0
             }));
         }
 
+        appendGenerativeDepthLayers(layers, chord, paletteCtx, blendProfile, complexity, 'softedge');
         return { ground: chord.ground, layers };
     }
 
     function buildSculptedScene(paletteCtx, blendProfile, complexity) {
-        // Unified sculptural cutoff family per card so layers converse harmoniously instead of clashing!
+        // Editorial risograph / exhibition poster composition: counter-directional sculpted planes
+        // (ZERO stacked PowerPoint horizontal sine hills!)
         const chord = buildColorChord(paletteCtx);
-        const family = pick(['wave', 'bezier', 'stepped', 'scallop', 'lens']);
-        const vertical = Math.random() < 0.45;
-        const count = clamp(Math.round(complexity * 0.65), 3, 7);
         const layers = [];
+        const baseAngle = pick([0, 35, 90, 145, 180, 215, 270, 325]);
 
-        // Luminous base gradient
+        // 1. Clean high-chroma editorial base field
         layers.push(new GradientLayer({
             type: 'linear',
-            angle: vertical ? 90 : 0,
+            angle: baseAngle,
             stops: [
                 { pos: 0, color: chord.ground },
-                { pos: 1, color: withAlpha(chord.glow, 0.45) }
+                { pos: 1, color: mixColor(chord.ground, chord.glow, 0.32) }
             ],
             measureX: 100, measureY: 100, fullHeight: true, squareTile: false,
             alignX: 0.5, alignY: 0, blendMode: 'source-over', edgeBias: 'hard', vx: 0, vy: 0
         }));
 
-        const paletteCycle = [chord.primary, chord.secondary, chord.glow, chord.accent];
-        for (let i = 0; i < count; i++) {
-            const t = (i + 1) / (count + 1);
-            const c1 = paletteCycle[i % paletteCycle.length];
-            const c2 = paletteCycle[(i + 1) % paletteCycle.length];
-            const isSolid = i === count - 1 || (blendProfile === 'solidgrad' && i % 2 === 1);
+        // 2. Dominant asymmetric monumental plane (occupies ~35-55% of frame, vertical or diagonal feel)
+        const primaryVertical = Math.random() < 0.6;
+        const primaryCut = pick(['bezier', 'stepped', 'facet']);
+        const hero = createSculptedCutoffLayer(paletteCtx, blendProfile, 1, [primaryCut]);
+        hero.tiled = false;
+        hero.vertical = primaryVertical;
+        hero.flipSide = Math.random() < 0.5;
+        hero.fillMode = 'solid';
+        hero.solidColor = chord.primary;
+        if (primaryCut === 'bezier') {
+            hero.v0 = rand(0.28, 0.58);
+            hero.v1 = rand(0.32, 0.68);
+        } else if (primaryCut === 'stepped') {
+            hero.stepCount = randInt(3, 5);
+            hero.stepLevels = Array.from({ length: hero.stepCount }, (_, i) =>
+                clamp(0.28 + (i / Math.max(1, hero.stepCount - 1)) * 0.42 + rand(-0.04, 0.04), 0.18, 0.82)
+            );
+        }
+        hero.edgeBias = 'hard';
+        layers.push(hero);
 
-            const layer = createSculptedCutoffLayer(paletteCtx, blendProfile, i + 1, [family]);
-            // Enforce shared direction & progressive depth spacing for museum-grade composition
-            layer.vertical = vertical;
-            layer.tiled = false;
-            layer.flipSide = true;
-            layer.fillMode = isSolid ? 'solid' : 'gradient';
-            layer.solidColor = c1;
-            layer.gradType = 'linear';
-            layer.gradAngle = vertical ? (i % 2 === 0 ? 0 : 180) : (i % 2 === 0 ? 90 : 270);
-            layer.stops = [
-                { pos: 0, color: withAlpha(c1, isSolid ? 1 : rand(0.75, 0.95)) },
-                { pos: 1, color: withAlpha(c2, isSolid ? 1 : rand(0.45, 0.85)) }
+        // 3. Counter-directional sweeping gradient lens or curve crossing the hero plane
+        const lens = createSculptedCutoffLayer(paletteCtx, blendProfile, 2, [pick(['lens', 'bezier'])]);
+        lens.tiled = false;
+        lens.vertical = !primaryVertical;
+        lens.fillMode = 'gradient';
+        lens.gradType = 'linear';
+        lens.gradAngle = (baseAngle + 90) % 360;
+        lens.stops = [
+            { pos: 0, color: withAlpha(chord.secondary, 0.94) },
+            { pos: 1, color: withAlpha(chord.glow, 0.68) }
+        ];
+        lens.edgeBias = 'asymmetric';
+        layers.push(lens);
+
+        // 4. Crisp solid accent anchor in the opposing corner/zone
+        const anchorCorner = pick([
+            [[rand(0.58, 0.78), 0], [1, 0], [1, rand(0.38, 0.68)], [rand(0.64, 0.84), rand(0.24, 0.56)]],
+            [[0, rand(0.56, 0.8)], [rand(0.28, 0.54), rand(0.36, 0.66)], [rand(0.2, 0.46), 1], [0, 1]]
+        ]);
+        layers.push(new AbExLayer({
+            kind: 'fold',
+            fillMode: 'solid',
+            color: chord.accent,
+            pts: anchorCorner,
+            blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
+        }));
+
+        // Optional crisp sculpted secondary edge for higher complexity
+        if (complexity >= 9) {
+            const detail = createSculptedCutoffLayer(paletteCtx, blendProfile, 4, ['facet']);
+            detail.tiled = false;
+            detail.vertical = primaryVertical;
+            detail.flipSide = !hero.flipSide;
+            detail.fillMode = 'gradient';
+            detail.gradType = 'linear';
+            detail.gradAngle = (baseAngle + 180) % 360;
+            detail.stops = [
+                { pos: 0, color: withAlpha(chord.glow, 0.78) },
+                { pos: 1, color: withAlpha(chord.secondary, 0.08) }
             ];
-            if (family === 'wave' || family === 'scallop') {
-                layer.cutPos = clamp(t + rand(-0.06, 0.06), 0.14, 0.88);
-                layer.amp = rand(0.05, 0.13);
-            } else if (family === 'bezier') {
-                layer.v0 = clamp(t + rand(-0.14, 0.14), 0.1, 0.9);
-                layer.v1 = clamp(t + rand(-0.14, 0.14), 0.1, 0.9);
-            } else if (family === 'stepped') {
-                layer.stepLevels = layer.stepLevels.map((_, idx) =>
-                    clamp(t + (idx / Math.max(1, layer.stepCount - 1) - 0.5) * 0.24 + rand(-0.03, 0.03), 0.1, 0.9)
-                );
-            }
-            layers.push(layer);
+            detail.edgeBias = 'hard';
+            layers.push(detail);
         }
 
+        appendGenerativeDepthLayers(layers, chord, paletteCtx, blendProfile, complexity, 'sculpted');
         return { ground: chord.ground, layers };
     }
 
     function buildSolidGradScene(paletteCtx, blendProfile, complexity) {
-        // Curated dialogue between 1 sweeping luminous gradient field, 2-3 bold 100% solid cut-paper planes,
-        // and 1-2 translucent gradient overlaps — zero muddy random stacking!
+        // High-contrast crisp dialogue between a bright/deep saturated field, bold 100% opaque cut-paper planes,
+        // and ONE luminous clean gradient overlap (NO muddy grey grounds, NO brown orange-over-blue soup!)
         const chord = buildColorChord(paletteCtx);
         const layers = [];
         const mainAngle = pick([0, 45, 90, 135, 180, 225, 270, 315]);
 
-        // 1. Lush full-bleed base gradient
+        // 1. Saturated, clean base gradient (never drains to flat mid-grey)
         layers.push(new GradientLayer({
-            type: Math.random() < 0.7 ? 'linear' : 'radial',
+            type: Math.random() < 0.75 ? 'linear' : 'radial',
             angle: mainAngle,
-            centerX: rand(0.25, 0.75), centerY: rand(0.25, 0.75), radiusScale: 0.95,
+            centerX: rand(0.25, 0.75), centerY: rand(0.25, 0.75), radiusScale: 1.0,
             stops: [
                 { pos: 0, color: chord.ground },
-                { pos: 0.55, color: withAlpha(chord.glow, 0.75) },
+                { pos: 0.52, color: mixColor(chord.ground, chord.glow, 0.42) },
                 { pos: 1, color: chord.primary }
             ],
             measureX: 100, measureY: 100, fullHeight: true, squareTile: false,
             alignX: 0.5, alignY: 0, blendMode: 'source-over', edgeBias: 'hard', vx: 0, vy: 0
         }));
 
-        // 2. Bold 100% solid sculpted foreground plane (bezier, facet, or stepped)
-        const cutFamily = pick(['bezier', 'facet', 'stepped', 'lens']);
+        // 2. Bold 100% opaque sculpted cut-paper plane (stepped, facet, or bezier)
+        const cutFamily = pick(['stepped', 'facet', 'bezier']);
         const solidPlane = createSculptedCutoffLayer(paletteCtx, 'solidgrad', 1, [cutFamily]);
         solidPlane.tiled = false;
         solidPlane.fillMode = 'solid';
@@ -2298,124 +2848,120 @@
         solidPlane.edgeBias = 'hard';
         layers.push(solidPlane);
 
-        // 3. Translucent sweeping gradient veil intersecting the solid plane
-        const veil = createSculptedCutoffLayer(paletteCtx, blendProfile, 2, [pick(['bezier', 'wave', 'lens'])]);
+        // 3. Opaque or high-alpha adjacent-hue gradient wedge (avoids muddy complementary mud!)
+        const veil = createSculptedCutoffLayer(paletteCtx, 'solidgrad', 2, [pick(['bezier', 'lens', 'facet'])]);
         veil.tiled = false;
+        veil.vertical = !solidPlane.vertical;
         veil.fillMode = 'gradient';
         veil.gradType = 'linear';
         veil.gradAngle = (mainAngle + 90) % 360;
         veil.stops = [
-            { pos: 0, color: withAlpha(chord.primary, 0.82) },
-            { pos: 1, color: withAlpha(chord.accent, 0.12) }
+            { pos: 0, color: chord.primary },
+            { pos: 1, color: mixColor(chord.primary, chord.glow, 0.65) }
         ];
+        veil.edgeBias = 'hard';
         layers.push(veil);
 
-        // 4. Crisp high-contrast solid accent plane or zip
-        if (Math.random() < 0.55) {
-            layers.push(new AbExLayer({
-                kind: 'fold',
-                fillMode: 'solid',
-                color: chord.accent,
-                pts: Math.random() < 0.5
-                    ? [[0, rand(0.55, 0.85)], [rand(0.35, 0.75), rand(0.35, 0.7)], [rand(0.2, 0.6), 1], [0, 1]]
-                    : [[rand(0.45, 0.78), 0], [1, 0], [1, rand(0.35, 0.75)], [rand(0.55, 0.85), rand(0.25, 0.6)]],
-                blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
-            }));
-        } else {
-            layers.push(new AbExLayer({
-                kind: 'zip',
-                vertical: Math.random() < 0.7,
-                pos: pick([0.382, 0.618]),
-                thickness: rand(0.018, 0.045),
-                color: chord.accent,
-                softEdgeColor: withAlpha(chord.accent, 0),
-                blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
-            }));
-        }
+        // 4. Crisp solid accent anchor cutting across an edge (no pasted-on zip!)
+        layers.push(new AbExLayer({
+            kind: 'fold',
+            fillMode: 'solid',
+            color: chord.accent,
+            pts: Math.random() < 0.5
+                ? [[0, rand(0.55, 0.82)], [rand(0.32, 0.62), rand(0.34, 0.64)], [rand(0.2, 0.5), 1], [0, 1]]
+                : [[rand(0.48, 0.78), 0], [1, 0], [1, rand(0.35, 0.68)], [rand(0.56, 0.84), rand(0.24, 0.54)]],
+            blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
+        }));
 
-        // Optional 5th luminous gradient accent when complexity is higher
         if (complexity >= 10) {
-            const extra = createSculptedCutoffLayer(paletteCtx, blendProfile, 4, ['lens']);
-            extra.tiled = false;
-            extra.fillMode = 'gradient';
-            extra.stops = [
-                { pos: 0, color: withAlpha(chord.glow, 0.68) },
-                { pos: 1, color: 'rgba(0,0,0,0)' }
-            ];
-            layers.push(extra);
+            layers.push(new AbExLayer({
+                kind: 'quartercut',
+                fillMode: 'solid',
+                color: chord.glow,
+                cx: pick([0, 1]), cy: pick([0, 1]),
+                r: rand(0.22, 0.38),
+                a0: 0, a1: Math.PI * 2,
+                blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
+            }));
         }
 
+        appendGenerativeDepthLayers(layers, chord, paletteCtx, blendProfile, complexity, 'solidgrad');
         return { ground: chord.ground, layers };
     }
 
     function buildPrismScene(paletteCtx, blendProfile, complexity) {
-        // Full-bleed prismatic light installation (zero tile wrap seams!):
-        // overlapping off-center conic light sweeps + crisp refracted diagonal planes
+        // Architectural refracted light installation: off-canvas conic sweeps (NO cheap visible pinch-point crosshairs!)
+        // + razor-sharp luminous prism facets cutting diagonally across a deep/rich field.
         const chord = buildColorChord(paletteCtx);
         const layers = [];
-        const focusX = pick([0.28, 0.382, 0.618, 0.72]);
-        const focusY = pick([0.28, 0.382, 0.618, 0.72]);
         const baseAngle = randInt(0, 360);
+        // Anchor conic origins outside the viewport so the light feels monumental & seamless
+        const offX = pick([-0.22, 1.22]);
+        const offY = pick([-0.18, 1.18]);
 
-        // 1. Full-bleed primary conic prism sweep
+        // 1. Deep/rich full-bleed primary off-canvas conic refraction
         layers.push(new GradientLayer({
             type: 'conic',
             angle: baseAngle,
-            centerX: focusX, centerY: focusY,
+            centerX: offX, centerY: offY,
             stops: [
                 { pos: 0, color: chord.primary },
-                { pos: 0.33, color: chord.secondary },
-                { pos: 0.66, color: chord.glow },
+                { pos: 0.28, color: chord.secondary },
+                { pos: 0.56, color: chord.glow },
+                { pos: 0.82, color: chord.accent },
                 { pos: 1, color: chord.primary }
             ],
             measureX: 100, measureY: 100, fullHeight: true, squareTile: false,
             alignX: 0.5, alignY: 0, blendMode: 'source-over', edgeBias: 'hard', vx: 0, vy: 0
         }));
 
-        // 2. Counter-conic refraction from opposing golden-ratio focal point
-        layers.push(new GradientLayer({
-            type: 'conic',
-            angle: (baseAngle + 140) % 360,
-            centerX: 1 - focusX, centerY: 1 - focusY,
+        // 2. Opposing diagonal linear refraction slab (clean chromatic slice, no grey screen wash!)
+        const slabA = rand(0.22, 0.62);
+        const slabB = clamp(slabA + rand(0.18, 0.42), 0.4, 0.94);
+        layers.push(new AbExLayer({
+            kind: 'fold',
+            fillMode: 'gradient',
+            color: chord.secondary,
+            gradType: 'linear', gradAngle: (baseAngle + 110) % 360,
             stops: [
-                { pos: 0, color: withAlpha(chord.accent, 0.72) },
-                { pos: 0.35, color: 'rgba(0,0,0,0)' },
-                { pos: 0.68, color: withAlpha(chord.secondary, 0.62) },
-                { pos: 1, color: withAlpha(chord.accent, 0.72) }
+                { pos: 0, color: withAlpha(chord.accent, 0.92) },
+                { pos: 0.55, color: withAlpha(chord.primary, 0.68) },
+                { pos: 1, color: withAlpha(chord.secondary, 0.92) }
             ],
-            measureX: 100, measureY: 100, fullHeight: true, squareTile: false,
-            alignX: 0.5, alignY: 0,
-            blendMode: blendProfile === 'normal' ? 'screen' : pickBlendMode(blendProfile, 1),
-            edgeBias: 'asymmetric', vx: 0, vy: 0
+            pts: [[slabA, 0], [slabB, 0], [clamp(slabB - 0.18, 0.15, 0.95), 1], [clamp(slabA - 0.24, 0, 0.78), 1]],
+            blendMode: blendProfile === 'luminous' ? 'soft-light' : 'source-over',
+            edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
         }));
 
-        // 3. 1-2 crisp refracted glass facets cutting cleanly across the prism
-        const facetCount = complexity >= 10 ? 2 : 1;
+        // 3. Sharp refracted glass facet(s) with crisp hard edges
+        const facetCount = complexity >= 9 ? 2 : 1;
         for (let i = 0; i < facetCount; i++) {
-            const f = createSculptedCutoffLayer(paletteCtx, blendProfile, i + 2, ['facet', 'lens']);
+            const f = createSculptedCutoffLayer(paletteCtx, 'normal', i + 2, ['facet', 'lens']);
             f.tiled = false;
+            f.vertical = i % 2 === 0;
             f.fillMode = 'gradient';
             f.gradType = 'linear';
-            f.gradAngle = (baseAngle + 45 + i * 90) % 360;
+            f.gradAngle = (baseAngle + 55 + i * 115) % 360;
             f.stops = [
-                { pos: 0, color: withAlpha(i === 0 ? chord.accent : chord.glow, 0.78) },
-                { pos: 1, color: withAlpha(chord.primary, 0.1) }
+                { pos: 0, color: withAlpha(i === 0 ? chord.glow : chord.accent, 0.88) },
+                { pos: 1, color: withAlpha(chord.primary, 0.18) }
             ];
             f.edgeBias = 'hard';
             layers.push(f);
         }
 
-        // 4. Crisp focal zip or radial light core
+        // 4. Crisp solid chromatic wedge anchoring one edge for real depth contrast
         layers.push(new AbExLayer({
-            kind: 'zip',
-            vertical: Math.random() < 0.65,
-            pos: focusX,
-            thickness: rand(0.01, 0.026),
-            color: withAlpha(chord.accent, 0.9),
-            softEdgeColor: withAlpha(chord.accent, 0),
+            kind: 'fold',
+            fillMode: 'solid',
+            color: chord.accent,
+            pts: Math.random() < 0.5
+                ? [[0, 0], [rand(0.2, 0.36), 0], [0, rand(0.36, 0.62)]]
+                : [[1, 1], [rand(0.64, 0.82), 1], [1, rand(0.38, 0.66)]],
             blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
         }));
 
+        appendGenerativeDepthLayers(layers, chord, paletteCtx, blendProfile, complexity, 'prism');
         return { ground: chord.ground, layers };
     }
 
@@ -2458,6 +3004,7 @@
             layers.push(layer);
         }
 
+        appendGenerativeDepthLayers(layers, chord, paletteCtx, blendProfile, complexity, 'flow');
         return { ground: chord.ground, layers };
     }
 
@@ -2497,6 +3044,7 @@
             layers.push(layer);
         }
 
+        appendGenerativeDepthLayers(layers, chord, paletteCtx, blendProfile, complexity, 'geometric');
         return { ground: chord.ground, layers };
     }
 
@@ -2563,6 +3111,310 @@
             }));
         }
 
+        appendGenerativeDepthLayers(layers, chord, paletteCtx, blendProfile, complexity, 'mixed');
+        return { ground: chord.ground, layers };
+    }
+
+    // ---------- Silicon Dreams Scene Builder (True Flat 2D Phosphor & Broadcast Color Fields) ----------
+
+    function buildSiliconDreamsScene(paletteCtx, blendProfile, complexity) {
+        // Pure flat 2D composition channeling 1980s CRT / broadcast graphics strictly through
+        // electric phosphor color chords, stark flat diagonal wedges, asymmetric stepped planes,
+        // and clean cropped arcs/lenses — ZERO rolling sine hills, ZERO pasted-on automatic zips, ZERO 3D shading!
+        const chord = buildColorChord(paletteCtx);
+        const layers = [];
+        const isDark = luminance(chord.ground) < 0.45;
+        const archetype = pick(['broadcast-diagonal', 'crt-lenses', 'phosphor-blocks']);
+
+        // 1. Deep/stark full-bleed phosphor field gradient
+        layers.push(new GradientLayer({
+            type: archetype === 'crt-lenses' ? 'radial' : 'linear',
+            angle: pick([15, 45, 75, 135, 195, 225, 315]),
+            centerX: pick([0.22, 0.78]),
+            centerY: pick([0.22, 0.78]),
+            radiusScale: 1.12,
+            stops: [
+                { pos: 0, color: chord.ground },
+                { pos: 0.62, color: mixColor(chord.ground, chord.primary, isDark ? 0.48 : 0.34) },
+                { pos: 1, color: chord.primary }
+            ],
+            measureX: 100, measureY: 100, fullHeight: true, squareTile: false,
+            alignX: 0.5, alignY: 0, blendMode: 'source-over', edgeBias: 'hard', vx: 0, vy: 0
+        }));
+
+        if (archetype === 'broadcast-diagonal') {
+            // Sharp asymmetric broadcast diagonal bands & crisp opposing wedges (no automatic zip!)
+            const flip = Math.random() < 0.5;
+            const splitA = rand(0.26, 0.68);
+            const splitB = clamp(splitA + rand(-0.34, 0.34), 0.14, 0.86);
+
+            layers.push(new AbExLayer({
+                kind: 'fold',
+                fillMode: 'solid',
+                color: chord.secondary,
+                pts: flip
+                    ? [[splitA, 0], [1, 0], [1, 1], [splitB, 1]]
+                    : [[0, 0], [splitA, 0], [splitB, 1], [0, 1]],
+                blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
+            }));
+
+            // High-contrast hard-to-soft phosphor band crossing diagonally across the seam
+            layers.push(new AbExLayer({
+                kind: 'tension',
+                vertical: Math.random() < 0.5,
+                flipSide: Math.random() < 0.5,
+                v0: rand(0.22, 0.78),
+                v1: rand(0.22, 0.78),
+                fadeSpan: rand(0.32, 0.56),
+                color: withAlpha(chord.accent, 0.88),
+                midColor: withAlpha(chord.glow, 0.42),
+                blendMode: blendProfile === 'normal' ? 'source-over' : pickBlendMode(blendProfile, 2),
+                edgeBias: 'asymmetric', softFlag: true, vx: 0, vy: 0
+            }));
+
+            // Crisp opposing solid geometric cut anchoring the opposite edge
+            layers.push(new AbExLayer({
+                kind: 'fold',
+                fillMode: 'solid',
+                color: chord.glow,
+                pts: Math.random() < 0.5
+                    ? [[0, rand(0.58, 0.82)], [rand(0.3, 0.56), rand(0.34, 0.62)], [rand(0.2, 0.48), 1], [0, 1]]
+                    : [[rand(0.46, 0.76), 0], [1, 0], [1, rand(0.32, 0.64)], [rand(0.56, 0.82), rand(0.22, 0.5)]],
+                blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
+            }));
+        } else if (archetype === 'phosphor-blocks') {
+            // Flat 2D stepped CRT signal terraces + cropped quarter-arc + bold solid color plane
+            const step = createSculptedCutoffLayer(paletteCtx, 'normal', 1, ['stepped']);
+            step.tiled = false;
+            step.vertical = Math.random() < 0.5;
+            step.fillMode = 'solid';
+            step.solidColor = chord.secondary;
+            step.stepCount = randInt(3, 5);
+            step.stepLevels = Array.from({ length: step.stepCount }, (_, i) =>
+                clamp(0.24 + (i / Math.max(1, step.stepCount - 1)) * 0.48 + rand(-0.04, 0.04), 0.16, 0.82)
+            );
+            step.edgeBias = 'hard';
+            layers.push(step);
+
+            const lens = createSculptedCutoffLayer(paletteCtx, 'normal', 2, ['lens', 'facet']);
+            lens.tiled = false;
+            lens.vertical = !step.vertical;
+            lens.fillMode = 'gradient';
+            lens.gradType = 'linear';
+            lens.gradAngle = pick([0, 45, 90, 135, 180]);
+            lens.stops = [
+                { pos: 0, color: chord.accent },
+                { pos: 1, color: withAlpha(chord.glow, 0.55) }
+            ];
+            lens.edgeBias = 'hard';
+            layers.push(lens);
+
+            const cx = pick([0, 1]);
+            const cy = pick([0, 1]);
+            const a0 = cx === 0 ? (cy === 0 ? 0 : -Math.PI / 2) : (cy === 0 ? Math.PI / 2 : Math.PI);
+            layers.push(new AbExLayer({
+                kind: 'quartercut',
+                fillMode: 'solid',
+                color: isDark ? chord.glow : chord.accent,
+                cx, cy, r: rand(0.28, 0.46),
+                a0, a1: a0 + Math.PI / 2,
+                blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
+            }));
+        } else {
+            // Flat 2D intersecting sculpted lenses & opposing crisp quarter-field arc (zero automatic zip!)
+            const cols = [chord.secondary, chord.accent, chord.glow];
+            for (let i = 0; i < 2; i++) {
+                const lens = createSculptedCutoffLayer(paletteCtx, blendProfile, i + 1, ['lens']);
+                lens.tiled = false;
+                lens.vertical = i === 1;
+                lens.fillMode = i === 0 ? 'gradient' : 'solid';
+                lens.solidColor = cols[i];
+                lens.gradType = 'linear';
+                lens.gradAngle = pick([0, 45, 90, 135]);
+                lens.stops = [
+                    { pos: 0, color: withAlpha(cols[i], 0.96) },
+                    { pos: 1, color: withAlpha(cols[(i + 1) % cols.length], 0.58) }
+                ];
+                lens.edgeBias = i === 0 ? 'hard' : 'asymmetric';
+                layers.push(lens);
+            }
+
+            const cornerX = pick([0, 1]);
+            const cornerY = pick([0, 1]);
+            const startA = cornerX === 0
+                ? (cornerY === 0 ? 0 : -Math.PI / 2)
+                : (cornerY === 0 ? Math.PI / 2 : Math.PI);
+            layers.push(new AbExLayer({
+                kind: 'quartercut',
+                fillMode: 'solid',
+                color: chord.accent,
+                cx: cornerX, cy: cornerY,
+                r: rand(0.32, 0.54),
+                a0: startA, a1: startA + Math.PI / 2,
+                blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
+            }));
+
+            if (complexity >= 9) {
+                layers.push(new AbExLayer({
+                    kind: 'fold',
+                    fillMode: 'solid',
+                    color: chord.glow,
+                    pts: cornerX === 0
+                        ? [[1, 0], [rand(0.68, 0.84), 0], [1, rand(0.28, 0.52)]]
+                        : [[0, 0], [rand(0.16, 0.32), 0], [0, rand(0.28, 0.52)]],
+                    blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
+                }));
+            }
+        }
+
+        appendGenerativeDepthLayers(layers, chord, paletteCtx, blendProfile, complexity, 'silicon');
+        return { ground: chord.ground, layers };
+    }
+
+    // ---------- Global Village Coffeehouse Scene Builder (Flat 2D Organic Print & Wash Fields) ----------
+
+    function buildCoffeehouseScene(paletteCtx, blendProfile, complexity) {
+        // Pure flat 2D woodblock/risograph composition inspired by 1990s Global Village Coffeehouse
+        // (warm espresso, terracotta, mustard, sage, kraft parchment) — balanced asymmetric planes,
+        // ZERO giant awning curtains swallowing 70% of the canvas, ZERO clipart icons or 3D shading.
+        const chord = buildColorChord(paletteCtx);
+        const layers = [];
+        const archetype = pick(['kraft-collage', 'terracotta-arches', 'espresso-strata']);
+
+        // 1. Warm paper / espresso base gradient
+        layers.push(new GradientLayer({
+            type: 'linear',
+            angle: pick([0, 35, 90, 145, 180, 215]),
+            stops: [
+                { pos: 0, color: chord.ground },
+                { pos: 0.6, color: mixColor(chord.ground, chord.glow, 0.36) },
+                { pos: 1, color: mixColor(chord.ground, chord.primary, 0.24) }
+            ],
+            measureX: 100, measureY: 100, fullHeight: true, squareTile: false,
+            alignX: 0.5, alignY: 0, blendMode: 'source-over', edgeBias: 'hard', vx: 0, vy: 0
+        }));
+
+        if (archetype === 'terracotta-arches') {
+            // Bounded vertical/horizontal woodblock arches that leave generous counter-space (NEVER swallow 70%!)
+            const leftBand = createSculptedCutoffLayer(paletteCtx, 'normal', 1, ['scallop']);
+            leftBand.tiled = false;
+            leftBand.vertical = true;
+            leftBand.flipSide = false;
+            leftBand.fillMode = 'solid';
+            leftBand.solidColor = chord.primary;
+            leftBand.cutPos = rand(0.28, 0.44);
+            leftBand.amp = rand(0.05, 0.1);
+            leftBand.scallops = randInt(3, 5);
+            leftBand.edgeBias = 'hard';
+            layers.push(leftBand);
+
+            const sweep = createSculptedCutoffLayer(paletteCtx, blendProfile, 2, ['bezier', 'lens']);
+            sweep.tiled = false;
+            sweep.vertical = false;
+            sweep.fillMode = 'gradient';
+            sweep.gradType = 'linear';
+            sweep.gradAngle = pick([0, 45, 135]);
+            sweep.stops = [
+                { pos: 0, color: withAlpha(chord.secondary, 0.92) },
+                { pos: 1, color: withAlpha(chord.glow, 0.56) }
+            ];
+            sweep.cutPos = rand(0.45, 0.68);
+            sweep.v0 = rand(0.42, 0.72);
+            sweep.v1 = rand(0.28, 0.62);
+            sweep.edgeBias = 'asymmetric';
+            layers.push(sweep);
+
+            // Crisp opposing corner arc for balanced printmaking rhythm
+            const cx = 1;
+            const cy = pick([0, 1]);
+            const a0 = cy === 0 ? Math.PI / 2 : Math.PI;
+            layers.push(new AbExLayer({
+                kind: 'quartercut',
+                fillMode: 'solid',
+                color: chord.accent,
+                cx, cy, r: rand(0.28, 0.44),
+                a0, a1: a0 + Math.PI / 2,
+                blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
+            }));
+        } else if (archetype === 'kraft-collage') {
+            // Bold asymmetric woodblock/risograph cut planes — strong diagonal clamp + translucent counter-wash
+            const splitA = rand(0.24, 0.46);
+            const splitB = clamp(splitA + rand(-0.18, 0.28), 0.14, 0.58);
+            layers.push(new AbExLayer({
+                kind: 'fold',
+                fillMode: 'solid',
+                color: chord.primary,
+                pts: [[0, 0], [splitA, 0], [splitB, 1], [0, 1]],
+                blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
+            }));
+
+            const band = createSculptedCutoffLayer(paletteCtx, blendProfile, 1, [pick(['stepped', 'facet', 'lens'])]);
+            band.tiled = false;
+            band.vertical = Math.random() < 0.5;
+            band.fillMode = 'gradient';
+            band.gradType = 'linear';
+            band.gradAngle = randInt(0, 360);
+            band.stops = [
+                { pos: 0, color: withAlpha(chord.secondary, 0.94) },
+                { pos: 1, color: withAlpha(chord.glow, 0.58) }
+            ];
+            band.edgeBias = 'hard';
+            layers.push(band);
+
+            layers.push(new AbExLayer({
+                kind: 'tension',
+                vertical: Math.random() < 0.5,
+                flipSide: Math.random() < 0.5,
+                v0: rand(0.28, 0.76),
+                v1: rand(0.22, 0.72),
+                fadeSpan: rand(0.32, 0.54),
+                color: withAlpha(chord.accent, 0.86),
+                midColor: withAlpha(chord.primary, 0.32),
+                blendMode: blendProfile === 'normal' ? 'multiply' : pickBlendMode(blendProfile, 2),
+                edgeBias: 'asymmetric', softFlag: true, vx: 0, vy: 0
+            }));
+        } else {
+            // Intersecting stepped/faceted espresso & ochre strata (NO boring uniform stripes!)
+            const bandA = createSculptedCutoffLayer(paletteCtx, 'normal', 1, ['stepped']);
+            bandA.tiled = false;
+            bandA.vertical = false;
+            bandA.flipSide = true;
+            bandA.fillMode = 'solid';
+            bandA.solidColor = chord.primary;
+            bandA.stepCount = randInt(3, 5);
+            bandA.stepLevels = Array.from({ length: bandA.stepCount }, (_, i) =>
+                clamp(0.48 + (i / Math.max(1, bandA.stepCount - 1)) * 0.34 + rand(-0.04, 0.04), 0.38, 0.88)
+            );
+            bandA.edgeBias = 'hard';
+            layers.push(bandA);
+
+            const counter = createSculptedCutoffLayer(paletteCtx, blendProfile, 2, ['bezier', 'facet']);
+            counter.tiled = false;
+            counter.vertical = true;
+            counter.flipSide = false;
+            counter.fillMode = 'gradient';
+            counter.gradType = 'linear';
+            counter.gradAngle = 135;
+            counter.stops = [
+                { pos: 0, color: withAlpha(chord.secondary, 0.92) },
+                { pos: 1, color: withAlpha(chord.glow, 0.42) }
+            ];
+            counter.v0 = rand(0.24, 0.48);
+            counter.v1 = rand(0.34, 0.62);
+            counter.edgeBias = 'asymmetric';
+            layers.push(counter);
+
+            // Asymmetric espresso/terracotta accent slab anchored top-right
+            layers.push(new AbExLayer({
+                kind: 'fold',
+                fillMode: 'solid',
+                color: chord.accent,
+                pts: [[rand(0.58, 0.78), 0], [1, 0], [1, rand(0.34, 0.62)], [rand(0.68, 0.86), rand(0.2, 0.48)]],
+                blendMode: 'source-over', edgeBias: 'hard', softFlag: false, vx: 0, vy: 0
+            }));
+        }
+
+        appendGenerativeDepthLayers(layers, chord, paletteCtx, blendProfile, complexity, 'coffeehouse');
         return { ground: chord.ground, layers };
     }
 
@@ -2607,6 +3459,14 @@
             layers = built.layers;
         } else if (config.style === 'mixed') {
             const built = buildMixedScene(paletteCtx, config.blendMode, layerCount);
+            ground = built.ground;
+            layers = built.layers;
+        } else if (config.style === 'silicon') {
+            const built = buildSiliconDreamsScene(paletteCtx, config.blendMode, layerCount);
+            ground = built.ground;
+            layers = built.layers;
+        } else if (config.style === 'coffeehouse') {
+            const built = buildCoffeehouseScene(paletteCtx, config.blendMode, layerCount);
             ground = built.ground;
             layers = built.layers;
         } else {

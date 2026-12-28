@@ -39,6 +39,8 @@ By default, opening the app matches the original CSS-based version 1:1 (`Classic
 | **Sculpted Cutoffs** | Gradient and solid planes clipped along non-CSS boundaries: **sine waves**, **sweeping S-curves**, **scalloped arches**, **stepped terraces**, **curved two-edge lenses**, **folded facets**, and **organic islands**. |
 | **Hard-Edge AbEx** | 1950s–1990s hard-edge abstraction (*Kelly*, *Herrera*, *Newman*, *Rockburne*, *Held*, *Halley*, *Heilmann*): monumental tilted planes, folded overlaps, tapering conduits, quarter-circle field cuts, and full-bleed contrasting "zips." |
 | **Soft-Edge AbEx** | 1950s–1990s soft-edge & color-field abstraction (*Rothko*, *Frankenthaler*, *Louis*, *Gilliam*, *Dzubas*, *Scully*, *Steir*): hovering luminous bands, draped diagonal veils, seam-bleeding stacked bars, and one-edge-hard / one-edge-soft tension curtains. |
+| **Silicon Dreams** | 1980s broadcast CRT / *Silicon Dreams* phosphor aesthetic in pure flat 2D (matching the rest of the app, with no 3D shading): deep luminous voids, flat diagonal planes, sculpted wave/lens color fields, and crisp electric zips. |
+| **Global Coffeehouse** | 1990s *Global Village Coffeehouse* aesthetic in pure flat 2D: warm terracotta arches, organic kraft-paper islands, roasted espresso/ochre/sage strata, and translucent ink-wash overlays. |
 
 ### Palette
 
@@ -56,6 +58,8 @@ By default, opening the app matches the original CSS-based version 1:1 (`Classic
 | **Chromatic Riot** | Generates 10–18 distinct high-chroma hues spanning the full 360° wheel per card, accented with bone white and obsidian. |
 | **Rothko / Scully Veil** | Deep glowing mineral and veil tones (oxblood, burnt umber, peat charcoal, ultramarine dusk, saffron glow, smoky plum, oxidized teal, warm putty) tuned for luminous stacking. |
 | **Post-Painterly Studio** | 22 high-contrast 1970s–1990s gallery tones (signal red, cobalt, Kelly green, chartreuse, coral, turquoise, dusty mauve, slate, ivory, obsidian) tuned for simultaneous edge contrast. |
+| **Silicon Dreams (CRT)** | 20 broadcast-era 1980s phosphor & chrome tones (CRT midnight, electric cobalt, phosphor cyan, broadcast magenta, hot coral, electric marigold, acid chartreuse, brushed chrome silver) over luminous dark voids or studio chrome. |
+| **Global Village Coffeehouse** | 18 warm 1990s café/printmaking tones (espresso, roasted sienna, terracotta, mustard ochre, faded sage, muted teal, dusty plum, kraft parchment). |
 
 ### Blend
 
@@ -115,4 +119,6 @@ Exports re-render the exact current frame (including any active crossfade and dr
 - **Hard-Edge Gallery:** `Hard-Edge AbEx` · `Post-Painterly Studio` · `Edge: Hard` · `Layers: 8–12`
 - **Luminous Rothko / Scully:** `Soft-Edge AbEx` · `Rothko / Scully Veil` · `Edge: Mix` or `Soft` · `Layers: 6–10`
 - **Sculpted Poster:** `Sculpted Cutoffs` · `Bauhaus Spectrum (28)` · `Edge: Crisp` · `Layers: 7–10`
-- **Vivid Cut-Paper:** `Solid & Gradient` · `Albers Pigment (24)` · `Mix Solid Accents` · `Edge: Hard`
+- **Vivid Cut-Paper:** `Solid & Gradient` · `Bauhaus Spectrum (28)` · `Mix Solid Accents` · `Edge: Hard`
+- **Silicon Dreams:** `Silicon Dreams` · `Silicon Dreams (CRT)` · `Normal` · `Edge: Hard (15%)` · `Layers: 8`
+- **Global Coffeehouse:** `Global Coffeehouse` · `Global Village Coffeehouse` · `Normal` · `Edge: Crisp (25%)` · `Layers: 8`

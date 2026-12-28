@@ -109,6 +109,28 @@
             holdTime: 2.5,
             shiftPace: 3,
             drift: 0
+        },
+        'silicon-dreams': {
+            label: 'Silicon Dreams',
+            style: 'silicon',
+            palette: 'silicon',
+            blend: 'normal',
+            edgeSoftness: 15,
+            complexity: 8,
+            holdTime: 3,
+            shiftPace: 3,
+            drift: 0
+        },
+        'global-coffeehouse': {
+            label: 'Global Coffeehouse',
+            style: 'coffeehouse',
+            palette: 'coffeehouse',
+            blend: 'normal',
+            edgeSoftness: 25,
+            complexity: 8,
+            holdTime: 3.5,
+            shiftPace: 3.5,
+            drift: 0
         }
     };
 
