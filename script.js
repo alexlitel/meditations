@@ -28,6 +28,7 @@
         holdTime: document.getElementById('hold-time'),
         shiftPace: document.getElementById('shift-pace'),
         drift: document.getElementById('drift'),
+        preserveTiming: document.getElementById('preserve-timing'),
         exportSize: document.getElementById('export-size'),
         exportFormat: document.getElementById('export-format')
     };
@@ -134,6 +135,58 @@
         }
     };
 
+    const TIMING_STORAGE_KEY = 'meditations:preserve-timing';
+
+    function loadSavedTiming() {
+        try {
+            const raw = localStorage.getItem(TIMING_STORAGE_KEY);
+            if (!raw) return;
+            const saved = JSON.parse(raw);
+            if (!saved || !saved.preserve) return;
+
+            if (inputs.preserveTiming) inputs.preserveTiming.checked = true;
+            if (typeof saved.complexity === 'number') {
+                inputs.complexity.value = String(saved.complexity);
+                outputs.complexity.textContent = String(saved.complexity);
+            }
+            if (typeof saved.holdTime === 'number') {
+                inputs.holdTime.value = String(saved.holdTime);
+                outputs.holdTime.textContent = `${saved.holdTime}s`;
+            }
+            if (typeof saved.shiftPace === 'number') {
+                inputs.shiftPace.value = String(saved.shiftPace);
+                outputs.shiftPace.textContent = `${saved.shiftPace}s`;
+            }
+            if (typeof saved.drift === 'number') {
+                inputs.drift.value = String(saved.drift);
+                outputs.drift.textContent = `${saved.drift}%`;
+            }
+        } catch {
+            // Ignore storage errors
+        }
+    }
+
+    function saveTimingState() {
+        try {
+            if (!inputs.preserveTiming || !inputs.preserveTiming.checked) {
+                localStorage.removeItem(TIMING_STORAGE_KEY);
+                return;
+            }
+            localStorage.setItem(
+                TIMING_STORAGE_KEY,
+                JSON.stringify({
+                    preserve: true,
+                    complexity: Number(inputs.complexity.value),
+                    holdTime: Number(inputs.holdTime.value),
+                    shiftPace: Number(inputs.shiftPace.value),
+                    drift: Number(inputs.drift.value)
+                })
+            );
+        } catch {
+            // Ignore storage errors
+        }
+    }
+
     function markCustomPreset() {
         if (inputs.preset && inputs.preset.value !== 'custom') {
             inputs.preset.value = 'custom';
@@ -144,29 +197,34 @@
         const p = PRESETS[presetKey];
         if (!p) return;
 
+        const preserveTiming = Boolean(inputs.preserveTiming && inputs.preserveTiming.checked);
+
         inputs.style.value = p.style;
         inputs.palette.value = p.palette;
         inputs.blend.value = p.blend;
         inputs.edgeSoftness.value = String(p.edgeSoftness);
         outputs.edgeSoftness.textContent = formatEdgeLabel(p.edgeSoftness);
-        inputs.complexity.value = String(p.complexity);
-        outputs.complexity.textContent = String(p.complexity);
-        inputs.holdTime.value = String(p.holdTime);
-        outputs.holdTime.textContent = `${p.holdTime}s`;
-        inputs.shiftPace.value = String(p.shiftPace);
-        outputs.shiftPace.textContent = `${p.shiftPace}s`;
-        inputs.drift.value = String(p.drift);
-        outputs.drift.textContent = `${p.drift}%`;
+
+        if (!preserveTiming) {
+            inputs.complexity.value = String(p.complexity);
+            outputs.complexity.textContent = String(p.complexity);
+            inputs.holdTime.value = String(p.holdTime);
+            outputs.holdTime.textContent = `${p.holdTime}s`;
+            inputs.shiftPace.value = String(p.shiftPace);
+            outputs.shiftPace.textContent = `${p.shiftPace}s`;
+            inputs.drift.value = String(p.drift);
+            outputs.drift.textContent = `${p.drift}%`;
+        }
 
         engine.updateConfig({
             style: p.style,
             palette: p.palette,
             blendMode: p.blend,
             edgeSoftness: p.edgeSoftness / 100,
-            complexity: p.complexity,
-            holdDuration: p.holdTime,
-            shiftDuration: p.shiftPace,
-            drift: p.drift / 100
+            complexity: preserveTiming ? Number(inputs.complexity.value) : p.complexity,
+            holdDuration: preserveTiming ? Number(inputs.holdTime.value) : p.holdTime,
+            shiftDuration: preserveTiming ? Number(inputs.shiftPace.value) : p.shiftPace,
+            drift: preserveTiming ? Number(inputs.drift.value) / 100 : p.drift / 100
         });
         engine.next(true);
         announce(`Preset: ${p.label}`);
@@ -202,7 +260,7 @@
         'image/webp': 'webp'
     };
 
-    // ---------- Respect Reduced Motion ----------
+    // ---------- Respect Reduced Motion & Restore Preserved Timing ----------
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) {
@@ -213,6 +271,7 @@
         inputs.shiftPace.value = '5';
         outputs.shiftPace.textContent = '5s';
     }
+    loadSavedTiming();
 
     // ---------- Status Toast (Live Region) ----------
 
@@ -516,34 +575,44 @@
 
     let complexityTimer = null;
     inputs.complexity.addEventListener('input', (e) => {
-        markCustomPreset();
+        if (!inputs.preserveTiming || !inputs.preserveTiming.checked) markCustomPreset();
         const val = Number(e.target.value);
         outputs.complexity.textContent = String(val);
         engine.updateConfig({ complexity: val });
+        saveTimingState();
         clearTimeout(complexityTimer);
         complexityTimer = setTimeout(() => engine.next(true), 140);
     });
 
     inputs.holdTime.addEventListener('input', (e) => {
-        markCustomPreset();
+        if (!inputs.preserveTiming || !inputs.preserveTiming.checked) markCustomPreset();
         const val = Number(e.target.value);
         outputs.holdTime.textContent = `${val}s`;
         engine.updateConfig({ holdDuration: val });
+        saveTimingState();
     });
 
     inputs.shiftPace.addEventListener('input', (e) => {
-        markCustomPreset();
+        if (!inputs.preserveTiming || !inputs.preserveTiming.checked) markCustomPreset();
         const val = Number(e.target.value);
         outputs.shiftPace.textContent = `${val}s`;
         engine.updateConfig({ shiftDuration: val });
+        saveTimingState();
     });
 
     inputs.drift.addEventListener('input', (e) => {
-        markCustomPreset();
+        if (!inputs.preserveTiming || !inputs.preserveTiming.checked) markCustomPreset();
         const val = Number(e.target.value);
         outputs.drift.textContent = `${val}%`;
         engine.updateConfig({ drift: val / 100 });
+        saveTimingState();
     });
+
+    if (inputs.preserveTiming) {
+        inputs.preserveTiming.addEventListener('change', () => {
+            saveTimingState();
+        });
+    }
 
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {

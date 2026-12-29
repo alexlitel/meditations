@@ -3,7 +3,8 @@
     /* Strict 1-Bit Monochrome Ditherpunk OS Palette (Pre-Windows 3.1 / 1984-1989) */
     --ink: #000000;
     --paper: #ffffff;
-    --font-pixel: "Pixelify Sans", "Chicago", "Geneva", "Courier New", monospace;
+    --font-mono: ui-monospace, "SF Mono", "Menlo", "Monaco", "Consolas", monospace;
+    --font-ui: var(--font-mono);
 
     /* 1-Bit Dither & Stipple Patterns (pure #000 and #fff — zero gray!) */
     --dither-50: conic-gradient(
@@ -42,11 +43,9 @@ body {
     overflow: hidden;
     background: var(--paper);
     color: var(--ink);
-    font-family: var(--font-pixel);
+    font-family: var(--font-ui);
     font-size: 14px;
-    line-height: 1.25;
-    -webkit-font-smoothing: none;
-    -moz-osx-font-smoothing: grayscale;
+    line-height: 1.3;
     accent-color: var(--ink);
 }
 
@@ -102,9 +101,9 @@ body {
     border: 1px solid var(--ink);
     background: var(--paper);
     color: var(--ink);
-    font-family: var(--font-pixel);
+    font-family: var(--font-ui);
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 400;
     letter-spacing: 0.02em;
     padding: 4px 10px;
     min-block-size: 30px;
@@ -156,7 +155,7 @@ body {
 .bit-btn-default {
     border: 1px solid var(--ink);
     border-radius: 5px;
-    font-weight: 700;
+    font-weight: 600;
     margin: 3px;
     box-shadow:
         0 0 0 2px var(--paper),
@@ -172,7 +171,8 @@ body {
 .bit-btn:focus-visible,
 .mac-close-box:focus-visible,
 select:focus-visible,
-input[type="range"]:focus-visible {
+input[type="range"]:focus-visible,
+input[type="checkbox"]:focus-visible {
     outline: 2px solid var(--ink);
     outline-offset: 2px;
 }
@@ -307,7 +307,7 @@ input[type="range"]:focus-visible {
 }
 
 .zen-label {
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.02em;
 }
@@ -317,7 +317,7 @@ input[type="range"]:focus-visible {
 .controls-panel {
     margin: 0;
     padding: 0;
-    inline-size: min(352px, calc(100dvw - 20px));
+    inline-size: min(420px, calc(100dvw - 20px));
     max-block-size: calc(100dvh - 84px);
     overflow-y: auto;
     background: var(--paper);
@@ -378,7 +378,7 @@ input[type="range"]:focus-visible {
     background: var(--paper);
     color: var(--ink);
     font-size: 13px;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.03em;
     line-height: 1.2;
     user-select: none;
@@ -437,9 +437,9 @@ input[type="range"]:focus-visible {
 }
 
 .bit-group legend {
-    padding: 1px 6px;
+    padding: 2px 7px;
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     background: var(--ink);
@@ -475,7 +475,7 @@ input[type="range"]:focus-visible {
 
 label {
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 400;
     color: var(--ink);
 }
 
@@ -487,7 +487,7 @@ select {
     color: var(--ink);
     border: 1px solid var(--ink);
     box-shadow: 2px 2px 0 var(--ink);
-    font-family: var(--font-pixel);
+    font-family: var(--font-ui);
     font-size: 13px;
     font-weight: 400;
     cursor: pointer;
@@ -537,7 +537,7 @@ select {
             padding: 3px 6px;
             color: var(--ink);
             cursor: pointer;
-            font-family: var(--font-pixel);
+            font-family: var(--font-ui);
             font-size: 13px;
         }
 
@@ -588,14 +588,15 @@ select {
 }
 
 .bit-readout {
-    min-inline-size: 40px;
-    padding: 1px 5px;
+    min-inline-size: 44px;
+    padding: 1px 6px;
     text-align: right;
     background: var(--paper);
     color: var(--ink);
     border: 1px solid var(--ink);
+    font-family: var(--font-mono);
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
 }
 
@@ -652,6 +653,47 @@ input[type="range"]::-moz-range-thumb {
 
 input[type="range"]:active::-moz-range-thumb {
     background: var(--ink);
+}
+
+/* ---------- 1-Bit Monochrome Checkbox ---------- */
+
+.bit-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding-block-start: 2px;
+    font-size: 12px;
+    font-weight: 400;
+    cursor: pointer;
+    user-select: none;
+}
+
+.bit-check input[type="checkbox"] {
+    -webkit-appearance: none;
+    appearance: none;
+    inline-size: 14px;
+    block-size: 14px;
+    margin: 0;
+    flex-shrink: 0;
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    box-shadow: 1px 1px 0 var(--ink);
+    display: grid;
+    place-content: center;
+    cursor: pointer;
+}
+
+.bit-check input[type="checkbox"]:checked {
+    background: var(--ink);
+}
+
+.bit-check input[type="checkbox"]:checked::after {
+    content: "";
+    inline-size: 8px;
+    block-size: 5px;
+    border-inline-start: 2px solid var(--paper);
+    border-block-end: 2px solid var(--paper);
+    transform: rotate(-45deg) translate(0.5px, -1px);
 }
 
 /* ---------- Export Buttons ---------- */
