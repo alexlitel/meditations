@@ -133,6 +133,50 @@
             holdTime: 3.5,
             shiftPace: 3.5,
             drift: 0
+        },
+        'memphis-milano': {
+            label: 'Memphis Milano',
+            style: 'memphis',
+            palette: 'memphis',
+            blend: 'solidgrad',
+            edgeSoftness: 0,
+            complexity: 10,
+            holdTime: 3,
+            shiftPace: 2.5,
+            drift: 0
+        },
+        'opart-moire': {
+            label: 'Op-Art / Moir\u00e9',
+            style: 'opart',
+            palette: 'spectrum',
+            blend: 'normal',
+            edgeSoftness: 0,
+            complexity: 10,
+            holdTime: 4,
+            shiftPace: 3,
+            drift: 20
+        },
+        'risograph-print': {
+            label: 'Risograph Overprint',
+            style: 'risograph',
+            palette: 'risograph',
+            blend: 'overprint',
+            edgeSoftness: 0,
+            complexity: 9,
+            holdTime: 3.5,
+            shiftPace: 3,
+            drift: 0
+        },
+        'supergraphics-70s': {
+            label: '70s Supergraphics',
+            style: 'sculpted',
+            palette: 'supergraphics',
+            blend: 'solidgrad',
+            edgeSoftness: 10,
+            complexity: 8,
+            holdTime: 3.5,
+            shiftPace: 3,
+            drift: 0
         }
     };
 
@@ -146,21 +190,30 @@
             if (!saved || !saved.preserve) return;
 
             if (inputs.preserveTiming) inputs.preserveTiming.checked = true;
-            if (typeof saved.complexity === 'number') {
-                inputs.complexity.value = String(saved.complexity);
-                outputs.complexity.textContent = String(saved.complexity);
+            const clampToInput = (input, val, maxOverride) => {
+                const min = Number(input.min);
+                const max = maxOverride !== undefined ? maxOverride : Number(input.max);
+                return Math.min(max, Math.max(min, val));
+            };
+            if (Number.isFinite(saved.complexity)) {
+                const val = clampToInput(inputs.complexity, saved.complexity);
+                inputs.complexity.value = String(val);
+                outputs.complexity.textContent = String(val);
             }
-            if (typeof saved.holdTime === 'number') {
-                inputs.holdTime.value = String(saved.holdTime);
-                outputs.holdTime.textContent = `${saved.holdTime}s`;
+            if (Number.isFinite(saved.holdTime)) {
+                const val = clampToInput(inputs.holdTime, saved.holdTime);
+                inputs.holdTime.value = String(val);
+                outputs.holdTime.textContent = `${val}s`;
             }
-            if (typeof saved.shiftPace === 'number') {
-                inputs.shiftPace.value = String(saved.shiftPace);
-                outputs.shiftPace.textContent = `${saved.shiftPace}s`;
+            if (Number.isFinite(saved.shiftPace)) {
+                const val = clampToInput(inputs.shiftPace, saved.shiftPace);
+                inputs.shiftPace.value = String(val);
+                outputs.shiftPace.textContent = `${val}s`;
             }
-            if (typeof saved.drift === 'number') {
-                inputs.drift.value = String(saved.drift);
-                outputs.drift.textContent = `${saved.drift}%`;
+            if (Number.isFinite(saved.drift)) {
+                const val = clampToInput(inputs.drift, saved.drift, prefersReducedMotion ? 0 : undefined);
+                inputs.drift.value = String(val);
+                outputs.drift.textContent = `${val}%`;
             }
         } catch {
             // Ignore storage errors
@@ -200,9 +253,15 @@
         }
     }
 
+    let edgeTimer = null;
+    let complexityTimer = null;
+
     function applyPreset(presetKey) {
         const p = PRESETS[presetKey];
         if (!p) return;
+
+        clearTimeout(edgeTimer);
+        clearTimeout(complexityTimer);
 
         const preserveTiming = Boolean(inputs.preserveTiming && inputs.preserveTiming.checked);
 
@@ -430,6 +489,7 @@
         if (isExporting) return;
         isExporting = true;
         btnExportDownload.disabled = true;
+        btnQuickSave.disabled = true;
 
         try {
             const sizeKey = inputs.exportSize.value;
@@ -460,6 +520,7 @@
         } finally {
             isExporting = false;
             btnExportDownload.disabled = false;
+            btnQuickSave.disabled = false;
         }
     }
 
@@ -477,6 +538,7 @@
         if (!canCopyImage || isExporting) return;
         isExporting = true;
         btnExportCopy.disabled = true;
+        btnQuickSave.disabled = true;
 
         const sizeKey = inputs.exportSize.value;
         const preset = EXPORT_PRESETS[sizeKey] || EXPORT_PRESETS.viewport;
@@ -492,6 +554,7 @@
             announce('Clipboard copy failed');
             isExporting = false;
             btnExportCopy.disabled = false;
+            btnQuickSave.disabled = false;
             return;
         }
 
@@ -506,6 +569,7 @@
             .finally(() => {
                 isExporting = false;
                 btnExportCopy.disabled = false;
+                btnQuickSave.disabled = false;
             });
     }
 
@@ -569,6 +633,9 @@
     // Randomize the four non-preset composition parameters
     if (btnRandomComp) {
         btnRandomComp.addEventListener('click', () => {
+            clearTimeout(edgeTimer);
+            clearTimeout(complexityTimer);
+
             const pickOption = (select) =>
                 select.options[Math.floor(Math.random() * select.options.length)].value;
 
@@ -597,24 +664,29 @@
 
     // Composition settings trigger an immediate crossfade to showcase the change
     inputs.style.addEventListener('change', (e) => {
+        clearTimeout(edgeTimer);
+        clearTimeout(complexityTimer);
         markCustomPreset();
         engine.updateConfig({ style: e.target.value });
         engine.next(true);
     });
 
     inputs.palette.addEventListener('change', (e) => {
+        clearTimeout(edgeTimer);
+        clearTimeout(complexityTimer);
         markCustomPreset();
         engine.updateConfig({ palette: e.target.value });
         engine.next(true);
     });
 
     inputs.blend.addEventListener('change', (e) => {
+        clearTimeout(edgeTimer);
+        clearTimeout(complexityTimer);
         markCustomPreset();
         engine.updateConfig({ blendMode: e.target.value });
         engine.next(true);
     });
 
-    let edgeTimer = null;
     inputs.edgeSoftness.addEventListener('input', (e) => {
         markCustomPreset();
         const val = Number(e.target.value);
@@ -625,7 +697,6 @@
         }, 130);
     });
 
-    let complexityTimer = null;
     inputs.complexity.addEventListener('input', (e) => {
         if (!inputs.preserveTiming || !inputs.preserveTiming.checked) markCustomPreset();
         const val = Number(e.target.value);
@@ -743,8 +814,12 @@
 
     // Restore animation state when returning from bfcache
     window.addEventListener('pageshow', (e) => {
-        if (e.persisted && typeof engine._onVisibilityChange === 'function') {
-            engine._onVisibilityChange();
+        if (e.persisted) {
+            engine.resize();
+            engine.renderFrame();
+            if (typeof engine._onVisibilityChange === 'function') {
+                engine._onVisibilityChange();
+            }
         }
     });
 })();
