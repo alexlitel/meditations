@@ -295,6 +295,19 @@ input[type="checkbox"]:focus-visible {
     display: block;
 }
 
+/* Fullscreen icon state */
+#btn-fullscreen .icon-fs-exit {
+    display: none;
+}
+
+#btn-fullscreen[aria-pressed="true"] .icon-fs-enter {
+    display: none;
+}
+
+#btn-fullscreen[aria-pressed="true"] .icon-fs-exit {
+    display: block;
+}
+
 /* ---------- Zen Restore Button (1-Bit Minimized Desktop Icon) ---------- */
 
 .zen-restore {

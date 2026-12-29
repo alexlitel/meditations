@@ -13,9 +13,11 @@
     const btnQuickSave = document.getElementById('btn-quick-save');
     const btnSettings = document.getElementById('btn-settings');
     const btnZen = document.getElementById('btn-zen');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
     const btnExitZen = document.getElementById('btn-exit-zen');
     const btnClosePanel = document.getElementById('btn-close-panel');
     const btnRandomComp = document.getElementById('btn-random-comp');
+    const btnRandom = document.getElementById('btn-random');
     const btnExportDownload = document.getElementById('btn-export-download');
     const btnExportCopy = document.getElementById('btn-export-copy');
 
@@ -613,6 +615,34 @@
     btnExportDownload.addEventListener('click', downloadImage);
     btnExportCopy.addEventListener('click', copyImage);
 
+    // ---------- Full Screen Mode ----------
+
+    function syncFullscreenButton() {
+        if (!btnFullscreen) return;
+        const isFullscreen = Boolean(document.fullscreenElement);
+        btnFullscreen.setAttribute('aria-pressed', String(isFullscreen));
+        btnFullscreen.setAttribute('aria-label', isFullscreen ? 'Exit full screen' : 'Enter full screen');
+        btnFullscreen.title = isFullscreen ? 'Exit full screen (F)' : 'Full screen (F)';
+    }
+
+    function toggleFullscreen() {
+        if (!document.fullscreenEnabled) return;
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+            document.exitFullscreen().catch(() => {});
+        }
+    }
+
+    if (btnFullscreen) {
+        if (!document.fullscreenEnabled) {
+            btnFullscreen.hidden = true;
+        } else {
+            btnFullscreen.addEventListener('click', toggleFullscreen);
+            document.addEventListener('fullscreenchange', syncFullscreenButton);
+        }
+    }
+
     btnZen.addEventListener('click', () => setZenMode(true));
     btnExitZen.addEventListener('click', () => setZenMode(false));
     btnClosePanel.addEventListener('click', closePanel);
@@ -631,35 +661,40 @@
     });
 
     // Randomize the four non-preset composition parameters
-    if (btnRandomComp) {
-        btnRandomComp.addEventListener('click', () => {
-            clearTimeout(edgeTimer);
-            clearTimeout(complexityTimer);
+    function randomizeComposition() {
+        clearTimeout(edgeTimer);
+        clearTimeout(complexityTimer);
 
-            const pickOption = (select) =>
-                select.options[Math.floor(Math.random() * select.options.length)].value;
+        const pickOption = (select) =>
+            select.options[Math.floor(Math.random() * select.options.length)].value;
 
-            const style = pickOption(inputs.style);
-            const palette = pickOption(inputs.palette);
-            const blend = pickOption(inputs.blend);
-            const edgeVal = Math.floor(Math.random() * 21) * 5;
+        const style = pickOption(inputs.style);
+        const palette = pickOption(inputs.palette);
+        const blend = pickOption(inputs.blend);
+        const edgeVal = Math.floor(Math.random() * 21) * 5;
 
-            inputs.style.value = style;
-            inputs.palette.value = palette;
-            inputs.blend.value = blend;
-            inputs.edgeSoftness.value = String(edgeVal);
-            outputs.edgeSoftness.textContent = formatEdgeLabel(edgeVal);
-            markCustomPreset();
+        inputs.style.value = style;
+        inputs.palette.value = palette;
+        inputs.blend.value = blend;
+        inputs.edgeSoftness.value = String(edgeVal);
+        outputs.edgeSoftness.textContent = formatEdgeLabel(edgeVal);
+        markCustomPreset();
 
-            engine.updateConfig({
-                style,
-                palette,
-                blendMode: blend,
-                edgeSoftness: edgeVal / 100
-            });
-            engine.next(true);
-            announce('Randomized composition');
+        engine.updateConfig({
+            style,
+            palette,
+            blendMode: blend,
+            edgeSoftness: edgeVal / 100
         });
+        engine.next(true);
+        announce('Randomized composition');
+    }
+
+    if (btnRandomComp) {
+        btnRandomComp.addEventListener('click', randomizeComposition);
+    }
+    if (btnRandom) {
+        btnRandom.addEventListener('click', randomizeComposition);
     }
 
     // Composition settings trigger an immediate crossfade to showcase the change
@@ -773,6 +808,12 @@
         if (e.key === 'h' || e.key === 'H') {
             e.preventDefault();
             setZenMode(!isZenMode);
+            return;
+        }
+
+        if (e.key === 'f' || e.key === 'F') {
+            e.preventDefault();
+            toggleFullscreen();
             return;
         }
 
