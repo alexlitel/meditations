@@ -5184,6 +5184,7 @@
 
         _startTransitionTo(scene, overrideDurationSec = null) {
             this._clearHoldTimer();
+            scene._driftBase = this.driftPhase;
             this.nextScene = scene;
             this._bakedBId = null;
             this._bakedBDrift = null;
@@ -5212,7 +5213,9 @@
             this._bakedBDrift = null;
 
             this.currentScene = this.nextScene;
-            this.currentScene._driftBase = this.driftPhase;
+            if (typeof this.currentScene._driftBase !== 'number') {
+                this.currentScene._driftBase = this.driftPhase;
+            }
             this.nextScene = null;
             this.isTransitioning = false;
             this.transitionElapsed = 0;
@@ -5492,12 +5495,16 @@
 
         _ensureBakedB() {
             if (!this.nextScene) return;
-            const needsBake = this._bakedBId !== this.nextScene.id;
+            const drifting = this.config.drift > 0;
+            const nextDrift = drifting ? Math.max(0, this.driftPhase - (this.nextScene._driftBase || 0)) : 0;
+            const needsBake =
+                this._bakedBId !== this.nextScene.id ||
+                (drifting && this._bakedBDrift !== nextDrift);
             if (!needsBake) return;
 
-            this._renderSceneToContext(this.ctxB, this.nextScene, this.bufWidth, this.bufHeight, 0, true);
+            this._renderSceneToContext(this.ctxB, this.nextScene, this.bufWidth, this.bufHeight, nextDrift, true);
             this._bakedBId = this.nextScene.id;
-            this._bakedBDrift = 0;
+            this._bakedBDrift = nextDrift;
         }
 
         renderFrame() {

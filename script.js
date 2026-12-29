@@ -328,6 +328,14 @@
         'image/webp': 'webp'
     };
 
+    function syncReadouts() {
+        outputs.edgeSoftness.textContent = formatEdgeLabel(Number(inputs.edgeSoftness.value));
+        outputs.complexity.textContent = String(Number(inputs.complexity.value));
+        outputs.holdTime.textContent = `${Number(inputs.holdTime.value)}s`;
+        outputs.shiftPace.textContent = `${Number(inputs.shiftPace.value)}s`;
+        outputs.drift.textContent = `${Number(inputs.drift.value)}%`;
+    }
+
     // ---------- Respect Reduced Motion & Restore Preserved Timing ----------
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -340,6 +348,7 @@
         outputs.shiftPace.textContent = '5s';
     }
     loadSavedTiming();
+    syncReadouts();
 
     // ---------- Status Toast (Live Region) ----------
 
@@ -790,6 +799,21 @@
             saveTimingState();
         });
     }
+
+    window.addEventListener('pageshow', (e) => {
+        if (!e.persisted) return;
+        syncReadouts();
+        engine.updateConfig({
+            style: inputs.style.value,
+            palette: inputs.palette.value,
+            blendMode: inputs.blend.value,
+            edgeSoftness: Number(inputs.edgeSoftness.value) / 100,
+            complexity: Number(inputs.complexity.value),
+            holdDuration: Number(inputs.holdTime.value),
+            shiftDuration: Number(inputs.shiftPace.value),
+            drift: Number(inputs.drift.value) / 100
+        });
+    });
 
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
