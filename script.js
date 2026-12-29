@@ -15,6 +15,7 @@
     const btnZen = document.getElementById('btn-zen');
     const btnExitZen = document.getElementById('btn-exit-zen');
     const btnClosePanel = document.getElementById('btn-close-panel');
+    const btnRandomComp = document.getElementById('btn-random-comp');
     const btnExportDownload = document.getElementById('btn-export-download');
     const btnExportCopy = document.getElementById('btn-export-copy');
 
@@ -564,6 +565,35 @@
             applyPreset(e.target.value);
         }
     });
+
+    // Randomize the four non-preset composition parameters
+    if (btnRandomComp) {
+        btnRandomComp.addEventListener('click', () => {
+            const pickOption = (select) =>
+                select.options[Math.floor(Math.random() * select.options.length)].value;
+
+            const style = pickOption(inputs.style);
+            const palette = pickOption(inputs.palette);
+            const blend = pickOption(inputs.blend);
+            const edgeVal = Math.floor(Math.random() * 21) * 5;
+
+            inputs.style.value = style;
+            inputs.palette.value = palette;
+            inputs.blend.value = blend;
+            inputs.edgeSoftness.value = String(edgeVal);
+            outputs.edgeSoftness.textContent = formatEdgeLabel(edgeVal);
+            markCustomPreset();
+
+            engine.updateConfig({
+                style,
+                palette,
+                blendMode: blend,
+                edgeSoftness: edgeVal / 100
+            });
+            engine.next(true);
+            announce('Randomized composition');
+        });
+    }
 
     // Composition settings trigger an immediate crossfade to showcase the change
     inputs.style.addEventListener('change', (e) => {
