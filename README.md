@@ -31,7 +31,7 @@ By default, opening the app matches the original CSS-based version 1:1 (`Classic
 | Option | Description |
 | :--- | :--- |
 | **Classic (Original)** *(default)* | Recreates the original generator: stacked angled hard-stop linear gradients anchored at `50% 0`, `20–100%` wide (50/50 square or `100%` tall), alternating `color → transparent` and `color → color` layers. |
-| **Mixed** | Combines straight gradients, checkers, stripes, sculpted cutoffs, and hard-edge/soft-edge Abstract Expressionism layers in one composition. |
+| **Mixed** | Hops across all 14 pattern styles from card to card (without repeating back-to-back) while honoring your chosen Palette, Blend, Edge, and Motion settings. |
 | **Atmospheric Flow** | Soft, sweeping large-scale linear and radial gradients with occasional curved/wave/organic cutoffs. |
 | **Geometric** | Hard-stop gradients, multi-band stripes, diagonal/grid checkers, stepped terraces, folded facets, scallops, and lenses. |
 | **Conic Prism** | Emphasizes radial and conic gradient fans with linear accents. |
@@ -41,6 +41,9 @@ By default, opening the app matches the original CSS-based version 1:1 (`Classic
 | **Soft-Edge AbEx** | 1950s–1990s soft-edge & color-field abstraction (*Rothko*, *Frankenthaler*, *Louis*, *Gilliam*, *Dzubas*, *Scully*, *Steir*): hovering luminous bands, draped diagonal veils, seam-bleeding stacked bars, and one-edge-hard / one-edge-soft tension curtains. |
 | **Silicon Dreams** | 1980s broadcast CRT / *Silicon Dreams* phosphor aesthetic in pure flat 2D (matching the rest of the app, with no 3D shading): deep luminous voids, flat diagonal planes, sculpted wave/lens color fields, and crisp electric zips. |
 | **Global Coffeehouse** | 1990s *Global Village Coffeehouse* aesthetic in pure flat 2D: warm terracotta arches, organic kraft-paper islands, roasted espresso/ochre/sage strata, and translucent ink-wash overlays. |
+| **Memphis Milano** | 1981–1986 Memphis/Milano graphic grammar: translucent and solid geometric planes, oversized arcs, skewed conduits, stepped ziggurat ribbons, and crisp graphic checker/stripe laminate tiles. |
+| **Op-Art / Moiré Bands** | Bridget Riley / Vasarely-inspired kinetic geometry: wide, medium, and tight chord-locked striped bands with clean gaps, conic/radial optical bursts, and sweeping wave warps tuned for optical moiré drift. |
+| **Risograph Overprint** | 1970s–1980s Swiss/Risograph spot-ink printmaking: 2–3 translucent spot-ink drums layered with slight misregistration offsets, large architectural plates, and fine halftone-like checker/stripe overprints. |
 
 ### Palette
 
@@ -60,6 +63,10 @@ By default, opening the app matches the original CSS-based version 1:1 (`Classic
 | **Post-Painterly Studio** | 22 high-contrast 1970s–1990s gallery tones (signal red, cobalt, Kelly green, chartreuse, coral, turquoise, dusty mauve, slate, ivory, obsidian) tuned for simultaneous edge contrast. |
 | **Silicon Dreams (CRT)** | 20 broadcast-era 1980s phosphor & chrome tones (CRT midnight, electric cobalt, phosphor cyan, broadcast magenta, hot coral, electric marigold, acid chartreuse, brushed chrome silver) over luminous dark voids or studio chrome. |
 | **Global Village Coffeehouse** | 18 warm 1990s café/printmaking tones (espresso, roasted sienna, terracotta, mustard ochre, faded sage, muted teal, dusty plum, kraft parchment). |
+| **Memphis / Milano 1983** | Playful 1980s laminate palette: pale mint, coral, lemon, cobalt, cyan, lavender, warm cream, and graphic ink black. |
+| **Morandi / Alabaster** | Quiet, high-key chalky white, raw linen, warm putty, muted celadon, pale slate, dusty clay, soft taupe, and graphite. |
+| **Risograph Spot Inks** | Fluorescent pink, federal blue, sunflower yellow, hunter green, bright red, teal, violet, and soy black on warm off-white paper. |
+| **70s Supergraphics** | Burnt orange, harvest gold, avocado, espresso brown, rust, ochre, mustard, and warm cream. |
 
 ### Blend
 
@@ -68,20 +75,26 @@ By default, opening the app matches the original CSS-based version 1:1 (`Classic
 | **Normal** *(default)* | Standard `source-over` alpha compositing. |
 | **Luminous** | Mixes `screen`, `soft-light`, `lighten`, and `source-over` for glowing overlaps. |
 | **Watercolor** | Emphasizes `multiply` and `darken` for soaked pigment layering. |
-| **Vivid** | Mixes `overlay`, `hard-light`, `color-dodge`, and `source-over` for bold contrast. |
+| **Vivid** | Mixes `overlay`, `hard-light`, `soft-light`, and `source-over` for bold contrast without neon clipping. |
 | **Mix Solid Accents** | Injects crisp 100% opaque solid pigment shards and cutouts into any pattern mode. |
+| **Overprint (Riso / Ink)** | Biases toward `multiply` and `darken` balanced with `source-over` so overlaps deepen like physical spot ink. |
+| **Solarize / Darkroom** | Mixes sparse `difference`, `exclusion`, and `overlay` accents over `source-over` for Sabattier darkroom contrast. |
 
 ### Edge (`Hard ↔ Soft`)
 
 Range: `0%`–`100%` (default **`0%` / `Hard`**). Updates live on the current card without generating a new one.
 
-- **`0–15%` (`Hard`)**: Razor-sharp knife-cut boundaries on every layer (zero blur).
-- **`20–35%` (`Crisp`)**: Sharp geometric clarity with only minimal softening on the most atmospheric layers.
+- **`0–12%` (`Hard`)**: Razor-sharp knife-cut boundaries on every layer (zero blur).
+- **`15–35%` (`Crisp`)**: Sharp geometric clarity with subtle softening emerging on softer and asymmetric layers.
 - **`40–65%` (`Mix`)**: Pairs hard-edge planes against softly feathered washes inside the same composition.
 - **`70–85%` (`Soft`)**: Broadly feathered transitions across most layers.
 - **`90–100%` (`Mist`)**: Deep velvety bleedouts and soak-stain atmospheres.
 
-> Soft-edge feathering is baked once into the offscreen scene buffer rather than recomputed every frame, so crossfades and idle holds remain fast.
+> Soft-edge feathering is rendered at half resolution and cached per layer during drift (rather than recomputed at full size every frame), so crossfades and idle holds stay fast.
+
+### Randomize Composition
+
+Click **Randomize Composition** to randomly pick new values for **Pattern**, **Palette**, **Blend**, and **Edge** (switching Preset to `Custom`) while keeping your Motion & Timing settings intact.
 
 ---
 
@@ -92,7 +105,8 @@ Range: `0%`–`100%` (default **`0%` / `Hard`**). Updates live on the current ca
 | **Hold Time** | `0s`–`30s` (step `0.5s`) | `0.5s` | How long each finished card sits before shifting to the next (`0s` shifts continuously). |
 | **Shift Pace** | `0.5s`–`15s` (step `0.5s`) | `2s` | Duration of each cubic-eased crossfade transition. Adjusting mid-shift rescales smoothly without jumping. |
 | **Layers** | `3`–`23` (step `1`) | `12` | Controls compositional density / layer count for newly generated cards. |
-| **Drift** | `0%`–`100%` (step `5%`) | `0%` | Optional slow layer translation. At `0%`, the animation loop stops completely between shifts for **0% idle CPU/GPU usage**. |
+| **Drift** | `0%`–`100%` (step `5%`) | `0%` | Optional slow layer translation. Non-tiled layers gently oscillate so they stay framed. At `0%`, the animation loop stops completely between shifts for **0% idle CPU/GPU usage**. |
+| **Preserve across presets** | Checkbox | Off | Keeps your current `Hold Time`, `Shift Pace`, `Layers`, and `Drift` values when switching presets, and persists them in `localStorage` across page reloads. |
 
 ---
 
@@ -122,3 +136,7 @@ Exports re-render the exact current frame (including any active crossfade and dr
 - **Vivid Cut-Paper:** `Solid & Gradient` · `Bauhaus Spectrum (28)` · `Mix Solid Accents` · `Edge: Hard`
 - **Silicon Dreams:** `Silicon Dreams` · `Silicon Dreams (CRT)` · `Normal` · `Edge: Hard (15%)` · `Layers: 8`
 - **Global Coffeehouse:** `Global Coffeehouse` · `Global Village Coffeehouse` · `Normal` · `Edge: Crisp (25%)` · `Layers: 8`
+- **Memphis Milano:** `Memphis Milano` · `Memphis / Milano 1983` · `Mix Solid Accents` · `Edge: Hard (0%)` · `Layers: 10`
+- **Op-Art / Moiré:** `Op-Art / Moiré Bands` · `Bauhaus Spectrum (28)` · `Normal` · `Edge: Hard (0%)` · `Drift: 20%` · `Layers: 10`
+- **Risograph Overprint:** `Risograph Overprint` · `Risograph Spot Inks` · `Overprint (Riso / Ink)` · `Edge: Hard (0%)` · `Layers: 9`
+- **70s Supergraphics:** `Sculpted Cutoffs` · `70s Supergraphics` · `Mix Solid Accents` · `Edge: Hard (10%)` · `Layers: 8`
