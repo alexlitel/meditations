@@ -159,6 +159,13 @@
         return c;
     }
 
+    function releaseCanvas(c) {
+        if (c) {
+            c.width = 0;
+            c.height = 0;
+        }
+    }
+
     const HAS_DOM_MATRIX = typeof DOMMatrix === 'function';
     const SHARED_MATRIX = HAS_DOM_MATRIX ? new DOMMatrix() : null;
 
@@ -568,10 +575,19 @@
     class AbExLayer {
         constructor(spec) {
             Object.assign(this, spec);
+            this._fullCanvas = null;
+            this._fullKey = '';
+            this._featherCanvas = null;
+            this._featherKey = '';
         }
 
         clearCache() {
-            // Pure procedural geometry & gradients — zero offscreen tile cache needed
+            releaseCanvas(this._fullCanvas);
+            this._fullCanvas = null;
+            this._fullKey = '';
+            releaseCanvas(this._featherCanvas);
+            this._featherCanvas = null;
+            this._featherKey = '';
         }
 
         _fillWithGradientOrSolid(ctx, w, h) {
@@ -593,13 +609,38 @@
 
         draw(ctx, w, h, driftPhase, useCache, opts) {
             const soft = clamp(opts?.edgeSoftness ?? 0.5, 0, 1);
-            const ox = (this.vx || 0) * driftPhase * w * 0.35;
-            const oy = (this.vy || 0) * driftPhase * h * 0.35;
+            const wave = driftPhase !== 0 ? Math.sin(driftPhase * 0.55) * 4 : 0;
+            const ox = (this.vx || 0) * wave * w * 0.35;
+            const oy = (this.vy || 0) * wave * h * 0.35;
 
             ctx.save();
+            ctx.globalCompositeOperation = this.blendMode || 'source-over';
+
+            if (useCache && driftPhase !== 0) {
+                const key = `${w}x${h}x${Math.round(soft * 20)}`;
+                if (!this._fullCanvas || this._fullKey !== key) {
+                    if (!this._fullCanvas || this._fullCanvas.width !== w || this._fullCanvas.height !== h) {
+                        releaseCanvas(this._fullCanvas);
+                        this._fullCanvas = createOffscreen(w, h);
+                    }
+                    const fCtx = this._fullCanvas.getContext('2d');
+                    fCtx.clearRect(0, 0, w, h);
+                    this._paint(fCtx, w, h, soft);
+                    this._fullKey = key;
+                }
+                ctx.drawImage(this._fullCanvas, ox, oy);
+                ctx.restore();
+                return;
+            }
+
             if (ox !== 0 || oy !== 0) {
                 ctx.translate(ox, oy);
             }
+            this._paint(ctx, w, h, soft);
+            ctx.restore();
+        }
+
+        _paint(ctx, w, h, soft) {
 
             if (this.kind === 'zip') {
                 // Barnett Newman full-bleed high-contrast zip slicing through a field
@@ -776,8 +817,6 @@
                 ctx.fillStyle = grad;
                 ctx.fillRect(0, 0, w, h);
             }
-
-            ctx.restore();
         }
     }
 
@@ -986,6 +1025,10 @@
             Object.assign(this, spec);
             this._tileCanvas = null;
             this._tileKey = '';
+            this._fullCanvas = null;
+            this._fullKey = '';
+            this._featherCanvas = null;
+            this._featherKey = '';
             this._patternMap = new WeakMap();
         }
 
@@ -1149,10 +1192,15 @@
         }
 
         clearCache() {
+            releaseCanvas(this._tileCanvas);
             this._tileCanvas = null;
             this._tileKey = '';
+            releaseCanvas(this._fullCanvas);
             this._fullCanvas = null;
             this._fullKey = '';
+            releaseCanvas(this._featherCanvas);
+            this._featherCanvas = null;
+            this._featherKey = '';
             this._patternMap = new WeakMap();
         }
 
@@ -1171,6 +1219,7 @@
                 } else {
                     const key = `${pW}x${pH}`;
                     if (!this._tileCanvas || this._tileKey !== key) {
+                        releaseCanvas(this._tileCanvas);
                         this._tileCanvas = createOffscreen(pW, pH);
                         this._paintClipped(this._tileCanvas.getContext('2d'), pW, pH);
                         this._tileKey = key;
@@ -1182,7 +1231,10 @@
                 let pattern = useCache ? this._patternMap.get(ctx) : null;
                 if (!pattern) {
                     pattern = ctx.createPattern(tile, 'repeat');
-                    if (!pattern) return;
+                    if (!pattern) {
+                        if (!useCache) releaseCanvas(tile);
+                        return;
+                    }
                     if (useCache) this._patternMap.set(ctx, pattern);
                 }
 
@@ -1210,6 +1262,7 @@
                     ctx.fillRect(0, 0, w + pW * 2, h + pH * 2);
                     ctx.restore();
                 }
+                if (!useCache) releaseCanvas(tile);
                 return;
             }
 
@@ -1217,13 +1270,19 @@
             // re-trace Bézier clip paths or rebuild gradients every animation frame
             ctx.save();
             ctx.globalCompositeOperation = this.blendMode || 'source-over';
-            const dx = driftPhase !== 0 && (this.vx || this.vy) ? (this.vx || 0) * driftPhase * w * 0.4 : 0;
-            const dy = driftPhase !== 0 && (this.vx || this.vy) ? (this.vy || 0) * driftPhase * h * 0.4 : 0;
+            const wave = driftPhase !== 0 ? Math.sin(driftPhase * 0.55) * 4 : 0;
+            const dx = wave !== 0 && (this.vx || this.vy) ? (this.vx || 0) * wave * w * 0.4 : 0;
+            const dy = wave !== 0 && (this.vx || this.vy) ? (this.vy || 0) * wave * h * 0.4 : 0;
             if (useCache && driftPhase !== 0) {
                 const key = `${w}x${h}`;
                 if (!this._fullCanvas || this._fullKey !== key) {
-                    this._fullCanvas = createOffscreen(w, h);
-                    this._paintClipped(this._fullCanvas.getContext('2d'), w, h);
+                    if (!this._fullCanvas || this._fullCanvas.width !== w || this._fullCanvas.height !== h) {
+                        releaseCanvas(this._fullCanvas);
+                        this._fullCanvas = createOffscreen(w, h);
+                    }
+                    const fCtx = this._fullCanvas.getContext('2d');
+                    fCtx.clearRect(0, 0, w, h);
+                    this._paintClipped(fCtx, w, h);
                     this._fullKey = key;
                 }
                 ctx.drawImage(this._fullCanvas, dx, dy);
@@ -1401,6 +1460,10 @@
             Object.assign(this, spec);
             this._tileCanvas = null;
             this._tileKey = '';
+            this._fullCanvas = null;
+            this._fullKey = '';
+            this._featherCanvas = null;
+            this._featherKey = '';
             this._patternMap = new WeakMap();
         }
 
@@ -1478,6 +1541,7 @@
             }
             const key = `${pW}x${pH}`;
             if (!this._tileCanvas || this._tileKey !== key) {
+                releaseCanvas(this._tileCanvas);
                 this._tileCanvas = this._buildTile(pW, pH);
                 this._tileKey = key;
                 this._patternMap = new WeakMap();
@@ -1487,10 +1551,15 @@
         }
 
         clearCache() {
+            releaseCanvas(this._tileCanvas);
             this._tileCanvas = null;
             this._tileKey = '';
+            releaseCanvas(this._fullCanvas);
             this._fullCanvas = null;
             this._fullKey = '';
+            releaseCanvas(this._featherCanvas);
+            this._featherCanvas = null;
+            this._featherKey = '';
             this._patternMap = new WeakMap();
         }
 
@@ -1500,7 +1569,10 @@
             let pattern = useCache ? this._patternMap.get(ctx) : null;
             if (!pattern) {
                 pattern = ctx.createPattern(tile, 'repeat');
-                if (!pattern) return;
+                if (!pattern) {
+                    if (!useCache) releaseCanvas(tile);
+                    return;
+                }
                 if (useCache) this._patternMap.set(ctx, pattern);
             }
 
@@ -1528,6 +1600,7 @@
                 ctx.fillRect(0, 0, w + pW * 2, h + pH * 2);
                 ctx.restore();
             }
+            if (!useCache) releaseCanvas(tile);
         }
     }
 
@@ -3497,7 +3570,12 @@
             blendMode: config.blendMode,
             ground,
             layers,
+            _staticBaseCanvas: null,
+            _staticBaseKey: '',
             clearCaches() {
+                releaseCanvas(this._staticBaseCanvas);
+                this._staticBaseCanvas = null;
+                this._staticBaseKey = '';
                 for (let i = 0; i < this.layers.length; i++) {
                     this.layers[i].clearCache();
                 }
@@ -3544,7 +3622,6 @@
             this._bakedADrift = null;
             this._bakedBId = null;
             this._bakedBDrift = null;
-            this._featheredLayerCache = new WeakMap();
 
             this.history = [];
             this.maxHistory = 15;
@@ -3616,7 +3693,6 @@
             this._bakedADrift = null;
             this._bakedBId = null;
             this._bakedBDrift = null;
-            this._featheredLayerCache = new WeakMap();
         }
 
         _syncBufferSize() {
@@ -3625,13 +3701,25 @@
             let bh = isDrifting ? this.cssHeight : this.height;
 
             if (isDrifting) {
-                const maxDim = 768;
-                const maxPixels = 400000;
+                const maxDim = 1024;
+                const maxPixels = 600000;
                 const dimScale = Math.min(1, maxDim / Math.max(bw, bh));
                 const pixScale = Math.min(1, Math.sqrt(maxPixels / Math.max(1, bw * bh)));
                 const scale = Math.min(dimScale, pixScale);
                 bw = Math.max(1, Math.round(bw * scale));
                 bh = Math.max(1, Math.round(bh * scale));
+            }
+
+            const canvasW = isDrifting ? bw : this.width;
+            const canvasH = isDrifting ? bh : this.height;
+            if (this.canvas.width !== canvasW || this.canvas.height !== canvasH) {
+                this.canvas.width = canvasW;
+                this.canvas.height = canvasH;
+            }
+
+            if (this._scratchCanvas.width > bw || this._scratchCanvas.height > bh) {
+                this._scratchCanvas.width = bw;
+                this._scratchCanvas.height = bh;
             }
 
             if (bw === this.bufWidth && bh === this.bufHeight) return;
@@ -3642,7 +3730,6 @@
             this.bufferA.height = bh;
             this.bufferB.width = bw;
             this.bufferB.height = bh;
-            this._featheredLayerCache = new WeakMap();
 
             for (let i = 0; i < this.history.length; i++) {
                 this.history[i].clearCaches();
@@ -3655,6 +3742,11 @@
             const rect = this.canvas.getBoundingClientRect();
             const cssW = Math.max(1, Math.round(rect.width || window.innerWidth));
             const cssH = Math.max(1, Math.round(rect.height || window.innerHeight));
+
+            // Guard against iOS Safari URL bar collapse/expand triggering full buffer reallocations
+            if (this.cssWidth > 0 && cssW === this.cssWidth && Math.abs(cssH - this.cssHeight) / Math.max(1, this.cssHeight) < 0.16) {
+                return;
+            }
 
             const rawDpr = Math.min(window.devicePixelRatio || 1, 1.5);
             let targetW = Math.round(cssW * rawDpr);
@@ -3675,8 +3767,6 @@
             this.dpr = rawDpr;
             this.width = targetW;
             this.height = targetH;
-            this.canvas.width = targetW;
-            this.canvas.height = targetH;
 
             this._syncBufferSize();
             this.renderFrame();
@@ -3685,9 +3775,15 @@
         updateConfig(partial) {
             const prevShift = this._activeTransitionDuration || this.config.shiftDuration;
             const prevDrift = this.config.drift;
+            const prevSoftness = this.config.edgeSoftness;
+            const prevStyle = this.config.style;
+            const prevPalette = this.config.palette;
+            const prevBlend = this.config.blendMode;
+            const prevComplexity = this.config.complexity;
             Object.assign(this.config, partial);
 
-            if ((prevDrift > 0) !== (this.config.drift > 0)) {
+            const driftModeChanged = (prevDrift > 0) !== (this.config.drift > 0);
+            if (driftModeChanged) {
                 this._syncBufferSize();
             }
 
@@ -3702,12 +3798,22 @@
                 this._clearHoldTimer();
             }
 
-            if (typeof partial.edgeSoftness === 'number') {
-                this._featheredLayerCache = new WeakMap();
+            const softnessChanged = typeof partial.edgeSoftness === 'number' && partial.edgeSoftness !== prevSoftness;
+            if (softnessChanged) {
                 this._invalidateBakedBuffers();
             }
 
-            this.renderFrame();
+            const visualChanged =
+                softnessChanged ||
+                driftModeChanged ||
+                this.config.style !== prevStyle ||
+                this.config.palette !== prevPalette ||
+                this.config.blendMode !== prevBlend ||
+                this.config.complexity !== prevComplexity;
+
+            if (visualChanged && !this._rafId) {
+                this.renderFrame();
+            }
             this._scheduleNextWork();
         }
 
@@ -3879,6 +3985,12 @@
                 return;
             }
 
+            const minMs = this.isTransitioning ? 16 : 33;
+            if (this._lastTimestamp && timestamp - this._lastTimestamp < minMs - 1) {
+                this._rafId = requestAnimationFrame(this._boundTick);
+                return;
+            }
+
             if (!this._lastTimestamp) {
                 this._lastTimestamp = timestamp;
             }
@@ -3911,30 +4023,23 @@
         }
 
         _renderSceneToContext(targetCtx, scene, w, h, driftPhase, useCache = true) {
-            targetCtx.globalCompositeOperation = 'source-over';
-            targetCtx.globalAlpha = 1;
-            targetCtx.filter = 'none';
-            targetCtx.fillStyle = scene.ground;
-            targetCtx.fillRect(0, 0, w, h);
-
             const edgeSoftness = clamp(this.config.edgeSoftness ?? 0.5, 0, 1);
             const minDim = Math.min(w, h);
             const opts = { edgeSoftness };
+            const isDrifting = useCache && this.config.drift > 0;
 
             // Reuse one scratch buffer when baking feathered layers (zero per-frame overhead!)
             const canFeather = SUPPORTS_CTX_FILTER && edgeSoftness > 0.04;
             let scratchCanvas = null;
             let scratchCtx = null;
 
-            for (let i = 0; i < scene.layers.length; i++) {
-                const layer = scene.layers[i];
+            const drawLayerWithFeather = (ctx, layer, i, dp) => {
                 const featherPx = canFeather && i > 0 ? computeLayerFeather(layer, edgeSoftness, minDim) : 0;
 
                 if (featherPx >= 2) {
-                    if (useCache) {
+                    if (isDrifting) {
                         const cacheKey = `${w}x${h}x${featherPx}`;
-                        let cached = this._featheredLayerCache.get(layer);
-                        if (!cached || cached.key !== cacheKey) {
+                        if (!layer._featherCanvas || layer._featherKey !== cacheKey) {
                             if (this._scratchCanvas.width !== w || this._scratchCanvas.height !== h) {
                                 this._scratchCanvas.width = w;
                                 this._scratchCanvas.height = h;
@@ -3945,45 +4050,117 @@
                             this._scratchCtx.clearRect(0, 0, w, h);
                             layer.draw(this._scratchCtx, w, h, 0, true, opts);
 
-                            const blurred = createOffscreen(w, h);
-                            const bCtx = blurred.getContext('2d');
+                            if (!layer._featherCanvas || layer._featherCanvas.width !== w || layer._featherCanvas.height !== h) {
+                                releaseCanvas(layer._featherCanvas);
+                                layer._featherCanvas = createOffscreen(w, h);
+                            }
+                            const bCtx = layer._featherCanvas.getContext('2d');
+                            bCtx.setTransform(1, 0, 0, 1, 0, 0);
+                            bCtx.globalCompositeOperation = 'source-over';
+                            bCtx.globalAlpha = 1;
+                            bCtx.filter = 'none';
+                            bCtx.clearRect(0, 0, w, h);
                             bCtx.filter = `blur(${featherPx}px)`;
                             bCtx.drawImage(this._scratchCanvas, 0, 0);
                             bCtx.filter = 'none';
 
-                            cached = { key: cacheKey, canvas: blurred };
-                            this._featheredLayerCache.set(layer, cached);
+                            layer._featherKey = cacheKey;
                         }
-                        const dx = (layer.vx || 0) * driftPhase * w * 0.4;
-                        const dy = (layer.vy || 0) * driftPhase * h * 0.4;
-                        targetCtx.save();
-                        targetCtx.globalCompositeOperation = layer.blendMode || 'source-over';
-                        targetCtx.drawImage(cached.canvas, dx, dy);
-                        targetCtx.restore();
+                        const wave = dp !== 0 ? Math.sin(dp * 0.55) * 4 : 0;
+                        const dx = (layer.vx || 0) * wave * w * 0.4;
+                        const dy = (layer.vy || 0) * wave * h * 0.4;
+                        ctx.save();
+                        ctx.globalCompositeOperation = layer.blendMode || 'source-over';
+                        ctx.drawImage(layer._featherCanvas, dx, dy);
+                        ctx.restore();
                     } else {
-                        if (!scratchCanvas) {
-                            scratchCanvas = createOffscreen(w, h);
-                            scratchCtx = scratchCanvas.getContext('2d');
+                        let sCanvas;
+                        let sCtx;
+                        if (useCache) {
+                            if (this._scratchCanvas.width !== w || this._scratchCanvas.height !== h) {
+                                this._scratchCanvas.width = w;
+                                this._scratchCanvas.height = h;
+                            }
+                            sCanvas = this._scratchCanvas;
+                            sCtx = this._scratchCtx;
+                        } else {
+                            if (!scratchCanvas) {
+                                scratchCanvas = createOffscreen(w, h);
+                                scratchCtx = scratchCanvas.getContext('2d');
+                            }
+                            sCanvas = scratchCanvas;
+                            sCtx = scratchCtx;
                         }
-                        scratchCtx.setTransform(1, 0, 0, 1, 0, 0);
-                        scratchCtx.globalCompositeOperation = 'source-over';
-                        scratchCtx.globalAlpha = 1;
-                        scratchCtx.clearRect(0, 0, w, h);
-                        layer.draw(scratchCtx, w, h, driftPhase, false, opts);
+                        sCtx.setTransform(1, 0, 0, 1, 0, 0);
+                        sCtx.globalCompositeOperation = 'source-over';
+                        sCtx.globalAlpha = 1;
+                        sCtx.clearRect(0, 0, w, h);
+                        layer.draw(sCtx, w, h, dp, useCache, opts);
 
-                        targetCtx.save();
-                        targetCtx.globalCompositeOperation = layer.blendMode || 'source-over';
-                        targetCtx.filter = `blur(${featherPx}px)`;
-                        targetCtx.drawImage(scratchCanvas, 0, 0);
-                        targetCtx.restore();
+                        ctx.save();
+                        ctx.globalCompositeOperation = layer.blendMode || 'source-over';
+                        ctx.filter = `blur(${featherPx}px)`;
+                        ctx.drawImage(sCanvas, 0, 0);
+                        ctx.restore();
                     }
                 } else {
-                    layer.draw(targetCtx, w, h, driftPhase, useCache, opts);
+                    layer.draw(ctx, w, h, dp, useCache, opts);
+                }
+            };
+
+            try {
+                targetCtx.globalCompositeOperation = 'source-over';
+                targetCtx.globalAlpha = 1;
+                targetCtx.filter = 'none';
+
+                let startIndex = 0;
+                if (isDrifting) {
+                    let staticCount = 0;
+                    while (staticCount < scene.layers.length && !scene.layers[staticCount].vx && !scene.layers[staticCount].vy) {
+                        staticCount++;
+                    }
+                    if (staticCount >= 1) {
+                        const baseKey = `${w}x${h}x${Math.round(edgeSoftness * 20)}`;
+                        if (!scene._staticBaseCanvas || scene._staticBaseKey !== baseKey) {
+                            if (!scene._staticBaseCanvas || scene._staticBaseCanvas.width !== w || scene._staticBaseCanvas.height !== h) {
+                                releaseCanvas(scene._staticBaseCanvas);
+                                scene._staticBaseCanvas = createOffscreen(w, h);
+                            }
+                            const baseCtx = scene._staticBaseCanvas.getContext('2d', { alpha: false });
+                            baseCtx.setTransform(1, 0, 0, 1, 0, 0);
+                            baseCtx.globalCompositeOperation = 'source-over';
+                            baseCtx.globalAlpha = 1;
+                            baseCtx.filter = 'none';
+                            baseCtx.fillStyle = scene.ground;
+                            baseCtx.fillRect(0, 0, w, h);
+                            for (let i = 0; i < staticCount; i++) {
+                                drawLayerWithFeather(baseCtx, scene.layers[i], i, 0);
+                            }
+                            baseCtx.globalCompositeOperation = 'source-over';
+                            baseCtx.filter = 'none';
+                            scene._staticBaseKey = baseKey;
+                        }
+                        targetCtx.drawImage(scene._staticBaseCanvas, 0, 0);
+                        startIndex = staticCount;
+                    }
+                }
+
+                if (startIndex === 0) {
+                    targetCtx.fillStyle = scene.ground;
+                    targetCtx.fillRect(0, 0, w, h);
+                }
+
+                for (let i = startIndex; i < scene.layers.length; i++) {
+                    drawLayerWithFeather(targetCtx, scene.layers[i], i, driftPhase);
+                }
+
+                targetCtx.globalCompositeOperation = 'source-over';
+                targetCtx.filter = 'none';
+            } finally {
+                if (scratchCanvas) {
+                    releaseCanvas(scratchCanvas);
                 }
             }
-
-            targetCtx.globalCompositeOperation = 'source-over';
-            targetCtx.filter = 'none';
         }
 
         _ensureBakedA() {
@@ -4000,10 +4177,7 @@
 
         _ensureBakedB() {
             if (!this.nextScene) return;
-            const drifting = this.config.drift > 0;
-            const needsBake =
-                this._bakedBId !== this.nextScene.id ||
-                (drifting && this._bakedBDrift !== this.driftPhase);
+            const needsBake = this._bakedBId !== this.nextScene.id;
             if (!needsBake) return;
 
             this._renderSceneToContext(this.ctxB, this.nextScene, this.bufWidth, this.bufHeight, this.driftPhase, true);
@@ -4014,18 +4188,23 @@
         renderFrame() {
             if (!this.currentScene) return;
 
+            if (this.config.drift > 0 && !this.isTransitioning) {
+                this._renderSceneToContext(this.ctx, this.currentScene, this.bufWidth, this.bufHeight, this.driftPhase, true);
+                return;
+            }
+
             this._ensureBakedA();
 
             this.ctx.globalCompositeOperation = 'source-over';
             this.ctx.globalAlpha = 1;
-            this.ctx.drawImage(this.bufferA, 0, 0, this.width, this.height);
+            this.ctx.drawImage(this.bufferA, 0, 0, this.canvas.width, this.canvas.height);
 
             if (this.isTransitioning && this.nextScene) {
                 const dur = this._activeTransitionDuration || Math.max(0.2, this.config.shiftDuration);
                 const eased = easeInOutCubic(clamp(this.transitionElapsed / dur, 0, 1));
                 this._ensureBakedB();
                 this.ctx.globalAlpha = eased;
-                this.ctx.drawImage(this.bufferB, 0, 0, this.width, this.height);
+                this.ctx.drawImage(this.bufferB, 0, 0, this.canvas.width, this.canvas.height);
                 this.ctx.globalAlpha = 1;
             }
         }
@@ -4036,13 +4215,14 @@
 
             const outCanvas = createOffscreen(targetW, targetH);
             const outCtx = outCanvas.getContext('2d', { alpha: false });
+            let nextBuf = null;
 
             this._renderSceneToContext(outCtx, this.currentScene, targetW, targetH, this.driftPhase, false);
 
             if (this.isTransitioning && this.nextScene) {
                 const dur = this._activeTransitionDuration || Math.max(0.2, this.config.shiftDuration);
                 const eased = easeInOutCubic(clamp(this.transitionElapsed / dur, 0, 1));
-                const nextBuf = createOffscreen(targetW, targetH);
+                nextBuf = createOffscreen(targetW, targetH);
                 const nextCtx = nextBuf.getContext('2d', { alpha: false });
                 this._renderSceneToContext(nextCtx, this.nextScene, targetW, targetH, this.driftPhase, false);
                 outCtx.globalAlpha = eased;
@@ -4073,6 +4253,9 @@
                         reject(err);
                     }
                 }
+            }).finally(() => {
+                releaseCanvas(outCanvas);
+                releaseCanvas(nextBuf);
             });
         }
 

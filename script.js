@@ -187,6 +187,12 @@
         }
     }
 
+    let saveTimingTimer = null;
+    function scheduleSaveTiming() {
+        clearTimeout(saveTimingTimer);
+        saveTimingTimer = setTimeout(saveTimingState, 300);
+    }
+
     function markCustomPreset() {
         if (inputs.preset && inputs.preset.value !== 'custom') {
             inputs.preset.value = 'custom';
@@ -433,17 +439,20 @@
             const width = preset.width || Math.round(engine.cssWidth * Math.min(window.devicePixelRatio || 1, 2));
             const height = preset.height || Math.round(engine.cssHeight * Math.min(window.devicePixelRatio || 1, 2));
 
+            await new Promise((r) => requestAnimationFrame(r));
             const blob = await engine.exportBlob({ width, height, mimeType });
+            const actualMime = blob.type || mimeType;
+            const actualExt = (FORMAT_EXT[actualMime] || ext).toUpperCase();
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = buildFilename(sizeKey, mimeType);
+            link.download = buildFilename(sizeKey, actualMime);
             document.body.appendChild(link);
             link.click();
             link.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            setTimeout(() => URL.revokeObjectURL(url), 30000);
 
-            announce(`Saved ${preset.label} ${ext} (${width}\u00d7${height})`);
+            announce(`Saved ${preset.label} ${actualExt} (${width}\u00d7${height})`);
         } catch (err) {
             console.error('Export failed:', err);
             announce('Could not save image');
@@ -463,27 +472,40 @@
         btnExportCopy.hidden = true;
     }
 
-    async function copyImage() {
+    function copyImage() {
         if (!canCopyImage || isExporting) return;
         isExporting = true;
         btnExportCopy.disabled = true;
 
-        try {
-            const sizeKey = inputs.exportSize.value;
-            const preset = EXPORT_PRESETS[sizeKey] || EXPORT_PRESETS.viewport;
-            const width = preset.width || Math.round(engine.cssWidth * Math.min(window.devicePixelRatio || 1, 2));
-            const height = preset.height || Math.round(engine.cssHeight * Math.min(window.devicePixelRatio || 1, 2));
+        const sizeKey = inputs.exportSize.value;
+        const preset = EXPORT_PRESETS[sizeKey] || EXPORT_PRESETS.viewport;
+        const width = preset.width || Math.round(engine.cssWidth * Math.min(window.devicePixelRatio || 1, 2));
+        const height = preset.height || Math.round(engine.cssHeight * Math.min(window.devicePixelRatio || 1, 2));
 
-            const blob = await engine.exportBlob({ width, height, mimeType: 'image/png' });
-            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-            announce(`Copied ${preset.label} PNG to clipboard`);
+        let writePromise;
+        try {
+            const blobPromise = engine.exportBlob({ width, height, mimeType: 'image/png' });
+            writePromise = navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]);
         } catch (err) {
             console.error('Clipboard copy failed:', err);
             announce('Clipboard copy failed');
-        } finally {
             isExporting = false;
             btnExportCopy.disabled = false;
+            return;
         }
+
+        writePromise
+            .then(() => {
+                announce(`Copied ${preset.label} PNG to clipboard`);
+            })
+            .catch((err) => {
+                console.error('Clipboard copy failed:', err);
+                announce('Clipboard copy failed');
+            })
+            .finally(() => {
+                isExporting = false;
+                btnExportCopy.disabled = false;
+            });
     }
 
     // ---------- Zen Mode ----------
@@ -570,7 +592,7 @@
         clearTimeout(edgeTimer);
         edgeTimer = setTimeout(() => {
             engine.updateConfig({ edgeSoftness: val / 100 });
-        }, 55);
+        }, 130);
     });
 
     let complexityTimer = null;
@@ -578,10 +600,16 @@
         if (!inputs.preserveTiming || !inputs.preserveTiming.checked) markCustomPreset();
         const val = Number(e.target.value);
         outputs.complexity.textContent = String(val);
-        engine.updateConfig({ complexity: val });
-        saveTimingState();
+        scheduleSaveTiming();
         clearTimeout(complexityTimer);
-        complexityTimer = setTimeout(() => engine.next(true), 140);
+        complexityTimer = setTimeout(() => {
+            engine.updateConfig({ complexity: val });
+            engine.next(true);
+        }, 260);
+    });
+    inputs.complexity.addEventListener('change', () => {
+        clearTimeout(saveTimingTimer);
+        saveTimingState();
     });
 
     inputs.holdTime.addEventListener('input', (e) => {
@@ -589,6 +617,10 @@
         const val = Number(e.target.value);
         outputs.holdTime.textContent = `${val}s`;
         engine.updateConfig({ holdDuration: val });
+        scheduleSaveTiming();
+    });
+    inputs.holdTime.addEventListener('change', () => {
+        clearTimeout(saveTimingTimer);
         saveTimingState();
     });
 
@@ -597,6 +629,10 @@
         const val = Number(e.target.value);
         outputs.shiftPace.textContent = `${val}s`;
         engine.updateConfig({ shiftDuration: val });
+        scheduleSaveTiming();
+    });
+    inputs.shiftPace.addEventListener('change', () => {
+        clearTimeout(saveTimingTimer);
         saveTimingState();
     });
 
@@ -605,11 +641,16 @@
         const val = Number(e.target.value);
         outputs.drift.textContent = `${val}%`;
         engine.updateConfig({ drift: val / 100 });
+        scheduleSaveTiming();
+    });
+    inputs.drift.addEventListener('change', () => {
+        clearTimeout(saveTimingTimer);
         saveTimingState();
     });
 
     if (inputs.preserveTiming) {
         inputs.preserveTiming.addEventListener('change', () => {
+            clearTimeout(saveTimingTimer);
             saveTimingState();
         });
     }
@@ -668,5 +709,12 @@
     window.addEventListener('resize', () => {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => engine.resize(), 80);
+    });
+
+    // Restore animation state when returning from bfcache
+    window.addEventListener('pageshow', (e) => {
+        if (e.persisted && typeof engine._onVisibilityChange === 'function') {
+            engine._onVisibilityChange();
+        }
     });
 })();
