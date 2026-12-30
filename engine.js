@@ -5184,7 +5184,9 @@
 
         _startTransitionTo(scene, overrideDurationSec = null) {
             this._clearHoldTimer();
-            scene._driftBase = this.driftPhase;
+            if (typeof scene._driftBase !== 'number') {
+                scene._driftBase = this.driftPhase;
+            }
             this.nextScene = scene;
             this._bakedBId = null;
             this._bakedBDrift = null;
@@ -5296,7 +5298,8 @@
                 return;
             }
 
-            const minMs = this.isTransitioning ? 16 : 33;
+            const drifting = !this.isPaused && this.config.drift > 0;
+            const minMs = this.isTransitioning && !drifting ? 16 : 33;
             if (this._lastTimestamp && timestamp - this._lastTimestamp < minMs - 1) {
                 this._rafId = requestAnimationFrame(this._boundTick);
                 return;
@@ -5548,7 +5551,8 @@
                 const eased = easeInOutCubic(clamp(this.transitionElapsed / dur, 0, 1));
                 nextBuf = createOffscreen(targetW, targetH);
                 const nextCtx = nextBuf.getContext('2d', { alpha: false });
-                this._renderSceneToContext(nextCtx, this.nextScene, targetW, targetH, 0, false);
+                const nextDrift = this.config.drift > 0 ? Math.max(0, this.driftPhase - (this.nextScene._driftBase || 0)) : 0;
+                this._renderSceneToContext(nextCtx, this.nextScene, targetW, targetH, nextDrift, false);
                 outCtx.globalAlpha = eased;
                 outCtx.drawImage(nextBuf, 0, 0);
                 outCtx.globalAlpha = 1;

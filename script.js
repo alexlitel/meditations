@@ -184,7 +184,7 @@
 
     const TIMING_STORAGE_KEY = 'meditations:preserve-timing';
 
-    function loadSavedTiming() {
+    function loadSavedTiming(reducedMotion = prefersReducedMotion) {
         try {
             const raw = localStorage.getItem(TIMING_STORAGE_KEY);
             if (!raw) return;
@@ -213,7 +213,7 @@
                 outputs.shiftPace.textContent = `${val}s`;
             }
             if (Number.isFinite(saved.drift)) {
-                const val = clampToInput(inputs.drift, saved.drift, prefersReducedMotion ? 0 : undefined);
+                const val = clampToInput(inputs.drift, saved.drift, reducedMotion ? 0 : undefined);
                 inputs.drift.value = String(val);
                 outputs.drift.textContent = `${val}%`;
             }
@@ -802,6 +802,13 @@
 
     window.addEventListener('pageshow', (e) => {
         if (!e.persisted) return;
+        clearTimeout(edgeTimer);
+        clearTimeout(complexityTimer);
+        const reducedMotionNow = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reducedMotionNow && Number(inputs.drift.value) > 0) {
+            inputs.drift.value = '0';
+        }
+        loadSavedTiming(reducedMotionNow);
         syncReadouts();
         engine.updateConfig({
             style: inputs.style.value,
